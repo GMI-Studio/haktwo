@@ -76,4 +76,4 @@ Coverage is strongest in the United States, Canada, the United Kingdom, continen
 
 ## Level, travel, prizes and size
 
-`catalog/insights.json` holds short facts read on each organizer's own 2027 page, with the page address and the date checked. "Beginner" means the page welcomes first-timers or says no experience is needed; "intermediate" means it expects some programming or project experience. Anything the page does not state is left out, never guessed from an event's reputation.
+`catalog/insights.json` holds short facts read on each organizer's own 2027 page, with the page address and the date checked. "Beginner" means the page welcomes first-timers or says no experience is needed; "intermediate" means it expects some programming or project experience. It also records who may enter when the organizer limits that: high school or university students, certain countries, or a group such as women and non-binary students. Anything the page does not state is left out, never guessed from an event's reputation.

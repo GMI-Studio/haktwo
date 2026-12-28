@@ -423,6 +423,7 @@ class InsightTest(unittest.TestCase):
     def test_organizer_facts_attach_through_aliases_and_bad_entries_are_skipped(self):
         proof = {"url": "https://alpha.example.org/faq", "checked": "2026-12-28"}
         good = {**proof, "level": "beginner", "levelWhy": "No experience", "size": 500}
+        good |= {"stage": "school", "countries": ["DE"], "group": "Women only"}
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             feeds = {
@@ -438,6 +439,12 @@ class InsightTest(unittest.TestCase):
             found = {e["title"]: e for e in world.combine([], directory, NOW)}
             self.assertEqual(found["Alpha Hacks"]["insight"], good)
             self.assertIsNone(found["Beta Jam"]["insight"])
+            for bad in ({"stage": "nursery"}, {"countries": ["Germany"]}):
+                (directory / "insights.json").write_text(
+                    json.dumps({"mlh-alpha": {**proof, **bad}})
+                )
+                rows = world.combine([], directory, NOW)
+                self.assertEqual([e["insight"] for e in rows], [None, None])
             for broken in ("[]", "{", '{"mlh-alpha": 3}'):
                 (directory / "insights.json").write_text(broken)
                 rows = world.combine([], directory, NOW)

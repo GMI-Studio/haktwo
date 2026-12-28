@@ -18,18 +18,25 @@
   "url": "https://hackcanada.org/",
   "checked": "2026-12-28"
  },
+ "hackclub-r9biny-35541e": {
+  "url": "https://ahs.phoenixbot.org/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
  "illinois27": {
   "level": "beginner",
   "levelWhy": "No prior coding experience needed; all skill levels welcome",
   "travel": "partial",
   "url": "https://hackillinois.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "makeuoft27": {
   "level": "beginner",
   "levelWhy": "All experience levels; beginners to experts welcome",
   "url": "https://makeuoft.ca/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "mc14": {
   "level": "beginner",
@@ -46,11 +53,20 @@
   "url": "https://24hinnovation.u-bordeaux.fr/",
   "checked": "2026-12-28"
  },
+ "organizer-air-challenge-2027": {
+  "url": "https://altoflyhackathon.com/",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "MX"
+  ]
+ },
  "organizer-almaden-hacks-2027": {
   "level": "beginner",
   "levelWhy": "All experience levels welcome; no experience needed",
   "url": "https://www.almadenhacks.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-barcelona-hackathon-2027": {
   "level": "beginner",
@@ -63,13 +79,18 @@
  "organizer-beachhack-8": {
   "prizes": "₹15 lakh+ prize pool",
   "url": "https://www.beachhack.in/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "IN"
+  ]
  },
  "organizer-beacon-hacks-2027": {
   "level": "beginner",
   "levelWhy": "No experience needed",
   "url": "https://www.beaconhacks.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-beyond-prompt-2027": {
   "level": "beginner",
@@ -90,7 +111,8 @@
   "travel": "partial",
   "size": 150,
   "url": "https://bloomhack.wecs.uk/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "group": "Women and non-binary students"
  },
  "organizer-boilermake-xiv": {
   "level": "beginner",
@@ -106,20 +128,26 @@
   "levelWhy": "No experience needed; prizes and challenges for beginners",
   "prizes": "exclusive challenges and prizes for beginners",
   "url": "https://brebeufhackathon.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school",
+  "countries": [
+   "CA"
+  ]
  },
  "organizer-checkpoint-1": {
   "level": "beginner",
   "levelWhy": "Free, beginner-friendly hackathons for teens 13 to 18",
   "url": "https://checkpointhacks.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-checkpoint-hanoi-2027": {
   "level": "beginner",
   "levelWhy": "Built for beginners; welcomes everyone",
   "prizes": "Pro 3 months 1st, 1 month 2nd; Starter 1 month 3rd",
   "url": "https://hanoi.checkpointhacks.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-cloudfest-hackathon-2027": {
   "travel": "none",
@@ -215,12 +243,14 @@
   "level": "beginner",
   "levelWhy": "Hackers of any experience levels are welcome",
   "url": "https://diamondhacks.acmucsd.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-diu-patwari-hackathon-2027": {
   "prizes": "৳25,000 for the hackathon",
   "url": "https://dmipn-fest-2027.diucpc.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-dotslash-10": {
   "prizes": "Total prize pool ₹1,25,000",
@@ -261,12 +291,54 @@
   "level": "beginner",
   "levelWhy": "Beginner-friendly; zero coding experience welcome",
   "url": "https://ellehacks.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "CA",
+   "US",
+   "MX"
+  ],
+  "group": "Women and gender-diverse students"
+ },
+ "organizer-ensembleai-2027": {
+  "url": "https://ensembleaihackathon.pl/index.html",
+  "checked": "2026-12-28",
+  "countries": [
+   "PL"
+  ]
  },
  "organizer-esa-xr-2027": {
   "travel": "partial",
   "url": "https://xr.esa.int/hackathon/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "countries": [
+   "AT",
+   "BE",
+   "CH",
+   "CZ",
+   "DE",
+   "DK",
+   "EE",
+   "ES",
+   "FI",
+   "FR",
+   "GB",
+   "GR",
+   "HU",
+   "IE",
+   "IT",
+   "LT",
+   "LU",
+   "LV",
+   "NL",
+   "NO",
+   "PL",
+   "PT",
+   "RO",
+   "SE",
+   "SI",
+   "SK"
+  ]
  },
  "organizer-ethglobal-cannes-2027": {
   "level": "beginner",
@@ -314,6 +386,11 @@
   "url": "https://sitport.cz/kalendar-akci/gk-mobility-hackathon-2027",
   "checked": "2026-12-28"
  },
+ "organizer-hack-brown-2027": {
+  "url": "https://hackatbrown.org/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
  "organizer-hack-ncstate-2027": {
   "level": "beginner",
   "levelWhy": "Zero technical background required",
@@ -329,12 +406,21 @@
   "url": "https://hackwinterthur.ch/",
   "checked": "2026-12-28"
  },
+ "organizer-hack4her-eindhoven-2027": {
+  "url": "https://hack4her.github.io/",
+  "checked": "2026-12-28",
+  "countries": [
+   "NL"
+  ]
+ },
  "organizer-hack55-2027": {
-  "level": "beginner",
-  "levelWhy": "Best beginner project award for teams at their first hackathon",
   "prizes": "four awards. no cash",
   "url": "https://hack55.org",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school",
+  "countries": [
+   "US"
+  ]
  },
  "organizer-hackasturias-2027": {
   "level": "beginner",
@@ -349,14 +435,16 @@
   "levelWhy": "No programming experience needed; workshops throughout",
   "prizes": "There will be prizes for each category",
   "url": "https://hackbi.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-hackbu-2027": {
   "level": "beginner",
   "levelWhy": "No experience required to apply",
   "travel": "none",
   "url": "https://hackbu.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-hackhive-2027": {
   "level": "beginner",
@@ -373,34 +461,40 @@
   "level": "beginner",
   "levelWhy": "All skill levels; first-timers very welcome",
   "url": "https://hacklancs.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-hacklytics-2027": {
   "size": 1000,
   "url": "https://hacklytics2027.web.app/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-hacksaigon-2027": {
   "prizes": "Cash prize pool coming soon",
   "size": 700,
   "url": "https://hacksaigon.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-hacktech-2027": {
   "level": "beginner",
   "levelWhy": "First-time hackers are welcome",
   "url": "https://hack.caltech.edu/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-hacktu-8": {
   "prizes": "1st ₹70,000, 2nd ₹45,000, 3rd ₹30,000",
   "url": "https://hacktu.ccstiet.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-hackuc3m-2027": {
   "prizes": "3,000+ € in prizes",
   "url": "https://hackuc3m.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-hackudc-2027": {
   "level": "beginner",
@@ -413,21 +507,25 @@
   "levelWhy": "Beginner-friendly; all skill levels welcome",
   "travel": "none",
   "url": "https://www.henhackshackathon.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-hk-hacks-2027": {
-  "level": "beginner",
-  "levelWhy": "Beginner class: no experience needed",
   "prizes": "HKD 17,000 total prize pool",
   "url": "https://hkhacks.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-hmi-hackathon-ksu-2027": {
   "level": "beginner",
   "levelWhy": "No prior experience required; any discipline welcome",
   "prizes": "$1,500 first place; $1,000 second place",
   "url": "https://campus.kennesaw.edu/colleges-departments/coles/events/hmi-hackathon/index.php",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "US"
+  ]
  },
  "organizer-hsil-accra-2027": {
   "travel": "none",
@@ -743,7 +841,8 @@
   "level": "beginner",
   "levelWhy": "No loads of experience needed; first years welcome",
   "url": "https://ichack.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-impacthack-bristol-2027": {
   "level": "beginner",
@@ -765,7 +864,8 @@
   "travel": "partial",
   "prizes": "Climate KIC bootcamp for grand-prize team",
   "url": "https://business-analytics-lab.iscte-iul.pt/events/hackathon-2027/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-innerve-11": {
   "prizes": "₹12L+ Prize Pool",
@@ -794,7 +894,10 @@
   "size": 100,
   "prizes": "AI subscription for 1 year; Amazon gift cards",
   "url": "https://ksh2027.web-u.dev/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "countries": [
+   "JP"
+  ]
  },
  "organizer-leedshack-2027": {
   "level": "beginner",
@@ -823,7 +926,8 @@
  "organizer-makeathon-2027": {
   "prizes": "₹1,00,000 prize pool",
   "url": "https://www.makeathon.in/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-makeathon-9": {
   "level": "beginner",
@@ -837,19 +941,34 @@
   "levelWhy": "Built for first-timers; workshops start from zero",
   "size": 200,
   "url": "https://mangohacks.ecily.org",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-marihacks-2027": {
+  "url": "https://www.marihacks.com/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-nextgen-stem-2026": {
+  "url": "https://www.nextgenstem.xyz/",
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-ntu-fintech-hackathon-2027": {
   "level": "beginner",
   "levelWhy": "No technical experience is needed",
   "url": "https://ntunfc.org/events/hackathon-2027/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "countries": [
+   "SG"
+  ]
  },
  "organizer-pakistan-hardware-hack-27": {
   "level": "beginner",
   "levelWhy": "Beginner track for students newer to hardware",
   "url": "https://teenhacks.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-pennapps-xxvii": {
   "level": "beginner",
@@ -873,7 +992,8 @@
   "travel": "covered",
   "size": 30,
   "url": "https://prtimes.jp/main/html/rd/p/000001719.000000112.html",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-qhack-2027": {
   "level": "beginner",
@@ -887,19 +1007,27 @@
   "prizes": "20+ PRIZES",
   "size": 500,
   "url": "https://qhacks.io/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-quantum-chalmers-2027": {
   "level": "intermediate",
   "levelWhy": "Basic quantum computing and algorithms recommended",
   "travel": "none",
   "url": "https://www.chalmers.se/en/research/centres/wacqt/wacqt-quantum-technology-testbed/quantum-hackathon-2027/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "countries": [
+   "SE"
+  ]
  },
  "organizer-redbrick-hacks-iv": {
   "travel": "partial",
   "url": "https://redbrickhacks.co/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "IN"
+  ]
  },
  "organizer-reunion-hackathon-2027": {
   "size": 100,
@@ -924,7 +1052,8 @@
   "levelWhy": "Beginners welcome; no polished idea or experience needed",
   "prizes": "Top Prize: Bambu Lab A1 mini",
   "url": "https://www.sentinelhacks.tech/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-sf-hacks-2027": {
   "level": "beginner",
@@ -951,19 +1080,25 @@
   "levelWhy": "Beginner-friendly; no prior programming experience needed",
   "prizes": "Grand and runner-up prize per track",
   "url": "https://smathhacks.ncssm.edu/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school",
+  "countries": [
+   "US"
+  ]
  },
  "organizer-snu-learning-sciences-2027": {
   "prizes": "KRW 6,000,000 total",
   "size": 60,
   "url": "https://en.snu.ac.kr/snunow/events?bbsidx=181157&md=v",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-sotonhack-27": {
   "level": "beginner",
   "levelWhy": "No coding experience needed",
   "url": "https://sotonhack.org",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-spartahack-12": {
   "level": "beginner",
@@ -990,14 +1125,26 @@
   "prizes": "Winner's certificates and gifts",
   "size": 15,
   "url": "https://www.ltu.se/en/research/research-subjects/political-science/research-projects/research-project-in-political-science/2026-03-19-talentnorth/talentnorth-hackathon",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "SE",
+   "NO",
+   "FI"
+  ]
  },
  "organizer-techacks-5": {
-  "level": "beginner",
-  "levelWhy": "Best First Flight award for crews at their first hackathon",
   "prizes": "₹60K cash + partner prizes",
   "url": "https://www.techacks.tech/",
   "checked": "2026-12-28"
+ },
+ "organizer-technion-energy-2027": {
+  "url": "https://gtep.technion.ac.il/hackathon-energy-2027/",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "IL"
+  ]
  },
  "organizer-telos-hacks-2027": {
   "level": "beginner",
@@ -1005,25 +1152,33 @@
   "prizes": "$20,000 prize pool",
   "size": 200,
   "url": "https://hack.telost.org",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-treehacks-2027": {
   "level": "beginner",
   "levelWhy": "Beginner-friendly workshops; new hackers welcome",
   "travel": "partial",
   "url": "https://treehacks.com/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-umt-ai-hackathon-2027": {
   "prizes": "1st PKR 60,000, 2nd PKR 40,000",
   "url": "https://www.umttechverse.com/competitions/ai-hackathon",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-unihack-2027": {
   "level": "beginner",
   "levelWhy": "No prior experience is required to attend",
   "url": "https://www.unihack.net/faqs",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "AU",
+   "NZ"
+  ]
  },
  "organizer-uofthacks-2027": {
   "level": "beginner",
@@ -1044,7 +1199,8 @@
   "level": "beginner",
   "levelWhy": "Novice track for little or no programming experience",
   "url": "https://www.westga.edu/academics/cmcs/computing-and-math/hackathon.php",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-ventured-shanghai-2027": {
   "prizes": "Up to ¥25,000 per track",
@@ -1055,12 +1211,19 @@
   "prizes": "$5,000 USD in project funding",
   "size": 200,
   "url": "https://vgs.edu.vn/vi/events/international-stem-innovation-challenge-2027",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "school"
  },
  "organizer-viahack-2027": {
   "prizes": "45,000 DKK prize pool",
   "url": "https://viahack.dk/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-water4future-2027": {
+  "url": "https://fr.unesco-montpellier.org/water4future-etudiants",
+  "checked": "2026-12-28",
+  "stage": "university"
  },
  "organizer-webspeed-2027": {
   "travel": "none",
@@ -1093,6 +1256,7 @@
   "levelWhy": "No experience needed; no prior coding experience required",
   "travel": "none",
   "url": "https://itstechnova.org/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "group": "Women and non-binary students"
  }
 }

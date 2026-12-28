@@ -1013,11 +1013,11 @@
   "start": "2027-01-29",
   "end": "2027-01-31",
   "zone": "America/Toronto",
-  "city": "North York",
+  "city": "Toronto",
   "region": "ON",
   "mode": "In person",
   "topic": "General",
-  "venue": "York University, 4700 Keele St., North York, ON",
+  "venue": "York University, 4700 Keele St.",
   "url": "https://ellehacks.com/",
   "checked": "2026-12-28",
   "eligibility": "Women and gender-diverse students enrolled in college or university, or graduated within the past 12 months, who live or attend school in North America",
@@ -2175,38 +2175,6 @@
   "source": "https://www.sfhacks.io/",
   "provider": "Organizer",
   "applyUrl": "https://app.sfhacks.io/events/sfhacks-2027"
- },
- {
-  "id": "organizer-sibilla-2027",
-  "title": "SIBILLA",
-  "start": "2027-02-19",
-  "end": "2027-02-21",
-  "zone": "Europe/Rome",
-  "city": "Online",
-  "region": "Online",
-  "mode": "Online",
-  "topic": "AI",
-  "venue": "",
-  "url": "https://sibilla-2027.lovable.app/",
-  "checked": "2026-12-28",
-  "eligibility": "Universities in Campania, Italy only: students, PhD students and graduates since 19 Feb 2026; teams of 2 to 4",
-  "cutoffs": [
-   {
-    "id": "hacker",
-    "label": "Registration",
-    "opens": "",
-    "closes": "2027-02-12",
-    "zone": "",
-    "source": "https://sibilla-2027.lovable.app/",
-    "checked": "2026-12-28",
-    "note": "Page: Chiusura iscrizioni e formazione team 12 febbraio 2027. The 21 February 23:59 time is project submission. No zone.",
-    "status": ""
-   }
-  ],
-  "country": "IT",
-  "source": "https://sibilla-2027.lovable.app/",
-  "provider": "Organizer",
-  "applyUrl": ""
  },
  {
   "id": "organizer-cuhackit-27",

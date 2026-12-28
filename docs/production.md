@@ -41,7 +41,7 @@ Swapping containers takes a few seconds of downtime on one host.
 
 ## Tested
 
-December 28, 2026, on one Mac (Docker Desktop, 4 workers), with 264 events (282 now):
+December 28, 2026, on one Mac (Docker Desktop, 4 workers), with 264 events (281 now):
 
 | Check | Result |
 | --- | --- |

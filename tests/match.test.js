@@ -32,6 +32,7 @@ const empty = {
   availableUntil: "",
   level: "",
   travel: "",
+  stage: "",
 };
 const prefs = (changes) => ({ ...empty, ...changes });
 const event = (changes) => ({
@@ -356,4 +357,46 @@ test("malformed insight is ignored field by field", () => {
     fit({ city: "Waterloo", insight: { level: "x", size: 500 } }, p).roi,
     "high",
   );
+});
+
+test("who may enter decides the rating before anything else", () => {
+  const p = { ...beginner, stage: "university" };
+  const at = (insight, more = {}, by = p) =>
+    fit(
+      {
+        mode: "Online",
+        city: "Online",
+        ...more,
+        insight: { level: "beginner", prizes: "Cash", ...insight },
+      },
+      by,
+    );
+  assert.equal(at({}).roi, "high");
+  assert.deepEqual(at({ stage: "school" }).roi, "low");
+  assert.equal(at({ stage: "school" }).reasons[0], "High school students only");
+  assert.equal(at({ stage: "school" }, {}, { ...p, stage: "school" }).roi, "high");
+  assert.equal(at({ stage: "university" }).roi, "high");
+  assert.equal(at({ countries: ["IT"] }).reasons[0], "Only for people in Italy");
+  assert.equal(at({ countries: ["IT"] }).roi, "low");
+  assert.equal(at({ countries: ["CA", "US"] }).roi, "high");
+  // Not knowing whether you can enter rules out a high rating.
+  for (const doubt of [
+    at({ stage: "school" }, {}, { ...p, stage: "" }),
+    at({ group: "Women and non-binary students" }),
+    at({}, { eligibility: "MLH listing tags: Women Only" }),
+  ])
+    assert.equal(doubt.roi, "medium");
+  assert.equal(at({ countries: "IT", group: 5 }).roi, "high");
+});
+
+test("a hybrid event abroad is not rated as if it were local", () => {
+  const abroad = {
+    mode: "Hybrid",
+    city: "Hong Kong",
+    country: "HK",
+    insight: { level: "beginner", prizes: "Cash" },
+  };
+  const { roi, reasons } = fit(abroad, { ...beginner, travel: "anywhere" });
+  assert.equal(roi, "medium");
+  assert.ok(reasons.includes("On-site part is abroad"));
 });

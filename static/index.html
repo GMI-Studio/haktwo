@@ -4,6 +4,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Haktwo · Hackathon guide</title>
   <link rel="stylesheet" href="/main.css" /><link rel="icon" href="data:," />
+  <a id="skip" href="#list">Skip to results</a>
   <header class="inner">
     <strong class="brand"
       ><svg viewBox="0 0 32 32" aria-hidden="true">
@@ -156,7 +157,7 @@
               <small id="dates"></small>
             </div>
             <p id="hint" hidden></p>
-            <div id="list"></div>
+            <div id="list" tabindex="-1"></div>
             <div id="more" hidden>
               <small id="moreCount"></small
               ><button id="moreBtn" class="quiet">Show more ↓</button>
@@ -275,6 +276,15 @@
           >Interests
           <input id="prefInterests" maxlength="200" placeholder="AI, health" autocomplete="off"
         /></label>
+        <label
+          >You are in
+          <select id="prefStage">
+            <option value="">Not set</option>
+            <option value="school">High school</option>
+            <option value="university">University</option>
+            <option value="other">Neither</option>
+          </select></label
+        >
         <label
           >Your level
           <select id="prefLevel">

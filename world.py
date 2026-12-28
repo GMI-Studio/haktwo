@@ -39,6 +39,7 @@ ADAPTERS = ("mlh", "globalfeed")
 INSIGHT_CHOICES = {
     "level": ("beginner", "intermediate", "advanced"),
     "travel": ("covered", "partial", "none"),
+    "stage": ("school", "university"),
 }
 META = ["country", "source", "provider", "applyUrl"]
 MAX_BYTES = 8_000_000
@@ -289,7 +290,7 @@ def _insight(raw):
             if raw[name] not in choices:
                 raise ValueError(f"Unknown {name}")
             fact[name] = raw[name]
-    for name, limit in (("levelWhy", 80), ("prizes", 60)):
+    for name, limit in (("levelWhy", 80), ("prizes", 60), ("group", 60)):
         if raw.get(name):
             fact[name] = clean(raw[name], name)
             if len(fact[name]) > limit:
@@ -298,6 +299,11 @@ def _insight(raw):
         if type(raw["size"]) is not int or not 1 <= raw["size"] <= 100000:
             raise ValueError("Invalid size")
         fact["size"] = raw["size"]
+    if raw.get("countries"):
+        codes = raw["countries"]
+        if not all(re.fullmatch("[A-Z]{2}", code) for code in codes):
+            raise ValueError("Invalid countries")
+        fact["countries"] = codes
     if len(fact) == 2:
         raise ValueError("No facts")
     return fact

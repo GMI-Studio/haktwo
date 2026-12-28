@@ -117,6 +117,7 @@ const prefFields = {
   prefCity: "city",
   prefMode: "mode",
   prefInterests: "interests",
+  prefStage: "stage",
   prefLevel: "level",
   prefTravel: "travel",
   prefFrom: "availableFrom",
@@ -157,7 +158,7 @@ function showPrefs() {
     prefs.availableFrom || prefs.availableUntil ? "my dates" : "",
     LEVELS[prefs.level],
   ].filter(Boolean);
-  if (!parts.length) parts.push("my travel range");
+  if (!parts.length) parts.push("my profile");
   fits = new WeakMap();
   const text = ranked() ? "For you: " + parts.join(", ") : "For you";
   $("forYou").querySelector("span").textContent = text;

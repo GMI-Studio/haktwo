@@ -1,7 +1,7 @@
 "use strict";
 // Preference matching for "For you". Everything stays in this browser.
 // Scores and ROI tags only reflect what a listing says. They never judge
-// eligibility, chance of acceptance or money value.
+// chance of acceptance or money value.
 (() => {
   const KEY = "haktwo.prefs.v1";
   const MODES = ["In person", "Online", "Hybrid"];
@@ -17,6 +17,7 @@
     dates: 20,
   };
   const LEVELS = ["beginner", "intermediate", "advanced"];
+  const STAGES = ["school", "university", "other"];
   const TRAVEL = ["city", "country", "anywhere"];
   const ROI_ORDER = { high: 0, medium: 1, "": 2, low: 3 };
   const LARGE = 200; // people
@@ -75,6 +76,7 @@
       availableUntil: until,
       level: LEVELS.includes(p.level) ? p.level : "",
       travel: TRAVEL.includes(p.travel) ? p.travel : "",
+      stage: STAGES.includes(p.stage) ? p.stage : "",
     };
   }
 
@@ -108,7 +110,8 @@
         p.availableFrom ||
         p.availableUntil ||
         p.level ||
-        p.travel,
+        p.travel ||
+        p.stage,
     );
   const active = (prefs) => isSet(clean(prefs));
 
@@ -227,6 +230,39 @@
     };
   }
 
+  // Who the organizer lets in. "no": you are outside it. "ask": your profile
+  // does not say, so the event can never be rated high.
+  function entry(e, insight, p) {
+    const listed = str(e.eligibility);
+    const stage = /high school students only/i.test(listed)
+      ? "school"
+      : insight.stage;
+    if (stage === "school" && p.stage !== "school")
+      return [p.stage ? "no" : "ask", "High school students only"];
+    if (stage === "university" && p.stage && p.stage !== "university")
+      return p.stage === "school"
+        ? ["no", "University students only"]
+        : ["ask", "For university students"];
+    const only = Array.isArray(insight.countries) ? insight.countries : [];
+    if (only.length && !only.includes(p.country)) {
+      const where = only.length === 1 ? region(only[0]) : "";
+      return [
+        p.country ? "no" : "ask",
+        where ? "Only for people in " + where : "Only for some countries",
+      ];
+    }
+    const group =
+      str(insight.group, 60) || (/women only/i.test(listed) && "Women only");
+    return group ? ["ask", group] : null;
+  }
+  function region(code) {
+    try {
+      return new Intl.DisplayNames("en", { type: "region" }).of(code);
+    } catch {
+      return "";
+    }
+  }
+
   // Each known fact is for you, against you, or a blocker (also against).
   // Fewer than two facts: no rating. A blocker, or more against than for: low.
   // Two or more for and none against: high. Anything else: medium.
@@ -240,6 +276,10 @@
       facts.push({ side, reason, block });
     const insight =
       e.insight && typeof e.insight === "object" ? e.insight : {};
+
+    const door = entry(e, insight, p);
+    if (door?.[0] === "no") add(-1, door[1], true);
+    const doubt = door?.[0] === "ask" ? door[1] : "";
 
     if (judged.tier === 1) add(-1, judged.reasons[0], true);
     else if (judged.reasons.includes("Fits your dates"))
@@ -270,6 +310,7 @@
         // A trip abroad costs something even when the organizer is silent.
         if (abroadOnly && !facts.some((f) => f.block))
           add(-1, "Outside your country");
+        if (abroad && e.mode === "Hybrid") add(-1, "On-site part is abroad");
         if (insight.travel === "partial") add(1, "Travel partly covered");
       }
     }
@@ -326,14 +367,16 @@
     const roi =
       facts.some((f) => f.block) || bad > good
         ? "low"
-        : good >= 2 && !bad
+        : good >= 2 && !bad && !doubt
           ? "high"
           : "medium";
     // Blockers first, then the side that decided it.
     const lead = roi === "low" ? -1 : 1;
     const order = (f) => (f.block ? 0 : f.side === lead ? 1 : 2);
     facts.sort((x, y) => order(x) - order(y));
-    return { roi, reasons: facts.slice(0, 3).map((f) => f.reason) };
+    const reasons = facts.map((f) => f.reason);
+    if (doubt) reasons.unshift(doubt);
+    return { roi, reasons: reasons.slice(0, 3) };
   }
 
   function fit(event, prefs) {
