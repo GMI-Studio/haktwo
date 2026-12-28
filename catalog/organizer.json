@@ -92,6 +92,26 @@
   "applyUrl": ""
  },
  {
+  "id": "organizer-umt-ai-hackathon-2027",
+  "title": "UMT TechVerse AI Hackathon 2027",
+  "start": "2027-01-08",
+  "end": "2027-01-10",
+  "zone": "Asia/Karachi",
+  "city": "Lahore",
+  "region": "Punjab",
+  "mode": "In person",
+  "topic": "AI",
+  "venue": "University of Management and Technology, C-II Johar Town, Lahore",
+  "url": "https://www.umttechverse.com/competitions/ai-hackathon",
+  "checked": "2026-12-28",
+  "eligibility": "Undergraduate students from any university; teams of 2 to 4",
+  "cutoffs": [],
+  "country": "PK",
+  "source": "https://www.umttechverse.com/competitions/ai-hackathon",
+  "provider": "Organizer",
+  "applyUrl": "https://www.umttechverse.com/register?module=ai-hackathon"
+ },
+ {
   "id": "organizer-united-hacks-v8-2027",
   "title": "United Hacks V8",
   "start": "2027-01-08",
@@ -200,6 +220,26 @@
   ],
   "country": "IN",
   "source": "https://defy.daocommunity.in",
+  "provider": "Organizer",
+  "applyUrl": ""
+ },
+ {
+  "id": "organizer-g0v-hackath76n",
+  "title": "g0v Hackath76n",
+  "start": "2027-01-09",
+  "end": "2027-01-10",
+  "zone": "Asia/Taipei",
+  "city": "Kaohsiung",
+  "region": "TW",
+  "mode": "In person",
+  "topic": "Civic tech",
+  "venue": "Le Phare, Zuoying",
+  "url": "https://jothon.g0v.tw/events/",
+  "checked": "2026-12-28",
+  "eligibility": "Open civic tech meetup; Jan 9 in Kaohsiung, Jan 10 in Pingtung, Taipei space both days",
+  "cutoffs": [],
+  "country": "TW",
+  "source": "https://jothon.g0v.tw/events/",
   "provider": "Organizer",
   "applyUrl": ""
  },
@@ -452,6 +492,38 @@
   "applyUrl": "https://www.eventbrite.com/e/hackbi-x-tickets-1999722381474"
  },
  {
+  "id": "organizer-kobe-student-hack-2027",
+  "title": "KOBE STUDENT HACK 2027",
+  "start": "2027-01-16",
+  "end": "2027-01-23",
+  "zone": "Asia/Tokyo",
+  "city": "Kobe",
+  "region": "JP",
+  "mode": "Hybrid",
+  "topic": "General",
+  "venue": "Kobe Electronics Vocational School student hall 4F, Kobe; kickoff and build online",
+  "url": "https://ksh2027.web-u.dev/",
+  "checked": "2026-12-28",
+  "eligibility": "High school to graduate students, mainly in Hyogo; nearby areas such as Osaka welcome",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "2026-11-20",
+    "closes": "2027-01-10T23:59",
+    "zone": "",
+    "source": "https://ksh2027.web-u.dev/",
+    "checked": "2026-12-28",
+    "note": "Organizer: entry 20 Nov 2026 to 10 Jan 2027 23:59, first come. Zone not stated.",
+    "status": ""
+   }
+  ],
+  "country": "JP",
+  "source": "https://ksh2027.web-u.dev/",
+  "provider": "Organizer",
+  "applyUrl": "https://kobe-student-hack.connpass.com/event/413334/"
+ },
+ {
   "id": "organizer-nwhacks-2027",
   "title": "nwHacks 2027",
   "start": "2027-01-16",
@@ -492,6 +564,38 @@
   "applyUrl": ""
  },
  {
+  "id": "organizer-makeathon-2027",
+  "title": "Makeathon 2027",
+  "start": "2027-01-19",
+  "end": "2027-01-20",
+  "zone": "Asia/Kolkata",
+  "city": "Vellore",
+  "region": "Tamil Nadu",
+  "mode": "In person",
+  "topic": "Hardware",
+  "venue": "Anna Auditorium, VIT Vellore",
+  "url": "https://www.makeathon.in/",
+  "checked": "2026-12-28",
+  "eligibility": "Undergraduate and postgraduate students and research scholars; teams of 3 to 5",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "",
+    "closes": "2027-01-06T23:59",
+    "zone": "Asia/Kolkata",
+    "source": "https://www.makeathon.in/",
+    "checked": "2026-12-28",
+    "note": "Organizer: registrations close 6 January 2027, 11:59 PM IST.",
+    "status": ""
+   }
+  ],
+  "country": "IN",
+  "source": "https://www.makeathon.in/",
+  "provider": "Organizer",
+  "applyUrl": "https://www.makeathon.in/register"
+ },
+ {
   "id": "organizer-talentnorth-2027",
   "title": "TalentNorth Hackathon",
   "start": "2027-01-19",
@@ -522,6 +626,26 @@
   "source": "https://www.ltu.se/en/research/research-subjects/political-science/research-projects/research-project-in-political-science/2026-03-19-talentnorth/talentnorth-hackathon",
   "provider": "Organizer",
   "applyUrl": ""
+ },
+ {
+  "id": "organizer-ventured-shanghai-2027",
+  "title": "VentureD Hackathon Shanghai 2027",
+  "start": "2027-01-19",
+  "end": "2027-01-21",
+  "zone": "Asia/Shanghai",
+  "city": "Shanghai",
+  "region": "CN",
+  "mode": "In person",
+  "topic": "AI",
+  "venue": "",
+  "url": "https://venturedhackathon.com/events/shanghai-2026",
+  "checked": "2026-12-28",
+  "eligibility": "Young makers worldwide; teams of up to 3, at least 2 on site",
+  "cutoffs": [],
+  "country": "CN",
+  "source": "https://venturedhackathon.com/events/shanghai-2026",
+  "provider": "Organizer",
+  "applyUrl": "https://venturedhackathon.com/events/shanghai-2026/register"
  },
  {
   "id": "organizer-hakaiton-qatar-2027",
@@ -688,6 +812,38 @@
   "applyUrl": "https://www.fundexglobal.vc/hackathon/register"
  },
  {
+  "id": "organizer-diu-patwari-hackathon-2027",
+  "title": "Dr. M I Patwari National Fest Hackathon 2027",
+  "start": "2027-01-23",
+  "end": "2027-01-24",
+  "zone": "Asia/Dhaka",
+  "city": "Dhaka",
+  "region": "BD",
+  "mode": "Hybrid",
+  "topic": "General",
+  "venue": "Dhaka International University, Satarkul, Dhaka",
+  "url": "https://dmipn-fest-2027.diucpc.com/",
+  "checked": "2026-12-28",
+  "eligibility": "Undergraduate teams of 1 to 3; 20 teams reach the onsite final after online rounds",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "",
+    "closes": "2026-12-31T23:59",
+    "zone": "",
+    "source": "https://dmipn-fest-2027.diucpc.com/",
+    "checked": "2026-12-28",
+    "note": "Hackathon segment closes Dec 31, 2026, 11:59 PM. Zone not stated.",
+    "status": ""
+   }
+  ],
+  "country": "BD",
+  "source": "https://dmipn-fest-2027.diucpc.com/",
+  "provider": "Organizer",
+  "applyUrl": "https://dmipn-fest-2027.diucpc.com/register/?contest=hackathon-2027"
+ },
+ {
   "id": "organizer-earth-hacks-2027",
   "title": "Earth Hacks 2027",
   "start": "2027-01-23",
@@ -768,6 +924,26 @@
   "applyUrl": "https://developerweek-2027-hackathon.devpost.com/"
  },
  {
+  "id": "organizer-snu-learning-sciences-2027",
+  "title": "2027 Learning Sciences Hackathon",
+  "start": "2027-01-26",
+  "end": "2027-01-28",
+  "zone": "Asia/Seoul",
+  "city": "Seoul",
+  "region": "KR",
+  "mode": "In person",
+  "topic": "Education",
+  "venue": "Gwanak Campus, Seoul National University",
+  "url": "https://en.snu.ac.kr/snunow/events?bbsidx=181157&md=v",
+  "checked": "2026-12-28",
+  "eligibility": "University students in Korea and abroad, enrolled or on leave; selected; teams of 3 to 4",
+  "cutoffs": [],
+  "country": "KR",
+  "source": "https://en.snu.ac.kr/snunow/events?bbsidx=181157&md=v",
+  "provider": "Organizer",
+  "applyUrl": "https://forms.gle/kbh16HRgktfbnWXJA"
+ },
+ {
   "id": "organizer-reality-hack-2027",
   "title": "Reality Hack at MIT 2027",
   "start": "2027-01-28",
@@ -798,6 +974,38 @@
   "source": "https://www.realityhackatmit.com/",
   "provider": "Organizer",
   "applyUrl": "https://www.realityhackatmit.com/"
+ },
+ {
+  "id": "organizer-eaq-quantum-bridge-2027",
+  "title": "Europe-Asia Quantum Bridge Hackathon 2027",
+  "start": "2027-01-29",
+  "end": "2027-02-26",
+  "zone": "Asia/Seoul",
+  "city": "Seoul",
+  "region": "KR",
+  "mode": "Hybrid",
+  "topic": "Quantum",
+  "venue": "Hanyang University, Seoul, for the 26 Feb Grand Final; build online",
+  "url": "https://bridge.eaq.events/",
+  "checked": "2026-12-28",
+  "eligibility": "Anyone 18 or older on Jan 19, 2027; apply alone; participants are selected",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "",
+    "closes": "2027-01-03T23:59",
+    "zone": "",
+    "source": "https://bridge.eaq.events/",
+    "checked": "2026-12-28",
+    "note": "Organizer: additional places open until 3 January 2027, 23:59 CET. IANA zone left empty.",
+    "status": ""
+   }
+  ],
+  "country": "KR",
+  "source": "https://bridge.eaq.events/",
+  "provider": "Organizer",
+  "applyUrl": "https://forms.cloud.microsoft/e/FenRQvHkSu"
  },
  {
   "id": "organizer-ellehacks-2027",
@@ -858,6 +1066,26 @@
   "source": "https://www.hackhive.ca/",
   "provider": "Organizer",
   "applyUrl": "https://www.hackhive.ca/signup"
+ },
+ {
+  "id": "organizer-hackiba-2027",
+  "title": "HackIBA 2027",
+  "start": "2027-01-29",
+  "end": "2027-01-30",
+  "zone": "Asia/Karachi",
+  "city": "Karachi",
+  "region": "Sindh",
+  "mode": "In person",
+  "topic": "General",
+  "venue": "IBA main campus, Karachi",
+  "url": "https://hackiba.com/",
+  "checked": "2026-12-28",
+  "eligibility": "Open to everyone, from any university or none; hacking modules for teams of 1 to 3",
+  "cutoffs": [],
+  "country": "PK",
+  "source": "https://hackiba.com/",
+  "provider": "Organizer",
+  "applyUrl": "https://hackiba.com/register"
  },
  {
   "id": "organizer-innerve-11",
@@ -1133,6 +1361,26 @@
   "source": "https://www.beachhack.in/",
   "provider": "Organizer",
   "applyUrl": "https://unstop.com/hackathons/beachhack-season-8-christ-college-of-engineering-irinjalakuda-1759192"
+ },
+ {
+  "id": "organizer-convergence-1-2027",
+  "title": "Convergence 1.0",
+  "start": "2027-02-05",
+  "end": "2027-02-06",
+  "zone": "Asia/Kolkata",
+  "city": "Kalyani",
+  "region": "West Bengal",
+  "mode": "In person",
+  "topic": "General",
+  "venue": "JIS College of Engineering, Sector A Phase III, Kalyani",
+  "url": "https://convergence1.tech/",
+  "checked": "2026-12-28",
+  "eligibility": "Students, professionals, designers and first-timers; teams of 2 to 4",
+  "cutoffs": [],
+  "country": "IN",
+  "source": "https://convergence1.tech/",
+  "provider": "Organizer",
+  "applyUrl": "https://convergence2027.devfolio.co"
  },
  {
   "id": "organizer-pennapps-xxvii",
@@ -1438,6 +1686,38 @@
   "applyUrl": "https://forms.gle/7BVdmkPfD4fUtufcA"
  },
  {
+  "id": "organizer-hackindia-chennai-overdrive-2027",
+  "title": "HackIndia Chennai Overdrive 2027",
+  "start": "2027-02-11",
+  "end": "2027-02-12",
+  "zone": "Asia/Kolkata",
+  "city": "Rasipuram",
+  "region": "Tamil Nadu",
+  "mode": "In person",
+  "topic": "AI",
+  "venue": "Muthayammal Engineering College, Kakkaveri, Rasipuram",
+  "url": "https://hackindia.org/2027/hackindia-chennai-overdrive-2027",
+  "checked": "2026-12-28",
+  "eligibility": "Students, developers and designers; teams of 2 to 4; shortlisted teams attend",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "2026-10-19",
+    "closes": "2027-02-10T09:00",
+    "zone": "Asia/Kolkata",
+    "source": "https://hackindia.org/2027/hackindia-chennai-overdrive-2027",
+    "checked": "2026-12-28",
+    "note": "Organizer page: registration closes Feb 10, 2027, 09:00 IST.",
+    "status": ""
+   }
+  ],
+  "country": "IN",
+  "source": "https://hackindia.org/2027/hackindia-chennai-overdrive-2027",
+  "provider": "Organizer",
+  "applyUrl": ""
+ },
+ {
   "id": "organizer-ki-hackathon-sh-2027",
   "title": "KI-Hackathon 2027",
   "start": "2027-02-11",
@@ -1708,6 +1988,58 @@
   "source": "https://viahack.dk/",
   "provider": "Organizer",
   "applyUrl": "https://docs.google.com/forms/d/e/1FAIpQLSfHsI6Q6D6mXWsDLtd1jmAvXKd61D-xCdREQDqeCF_OPsPTpA/viewform"
+ },
+ {
+  "id": "organizer-kc3hack-2027",
+  "title": "KC3Hack 2027",
+  "start": "2027-02-14",
+  "end": "2027-02-23",
+  "zone": "Asia/Tokyo",
+  "city": "Kyoto",
+  "region": "JP",
+  "mode": "Hybrid",
+  "topic": "General",
+  "venue": "Kyoto Research Park for kickoff and final presentations; build online",
+  "url": "https://kc3.me/hack/hack2027/",
+  "checked": "2026-12-28",
+  "eligibility": "Student engineers; individual entry welcome, including people with no club affiliation",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "",
+    "closes": "2027-01-31",
+    "zone": "",
+    "source": "https://kc3.me/hack/hack2027/",
+    "checked": "2026-12-28",
+    "note": "Organizer: entry deadline 31 January 2027. Zone not stated.",
+    "status": ""
+   }
+  ],
+  "country": "JP",
+  "source": "https://kc3.me/hack/hack2027/",
+  "provider": "Organizer",
+  "applyUrl": "https://nxtend.connpass.com/event/415416/"
+ },
+ {
+  "id": "organizer-ntu-fintech-hackathon-2027",
+  "title": "FinTech Innovator's Hackathon 2027",
+  "start": "2027-02-15",
+  "end": "2027-03-14",
+  "zone": "Asia/Singapore",
+  "city": "Singapore",
+  "region": "SG",
+  "mode": "Hybrid",
+  "topic": "Fintech",
+  "venue": "Nanyang Technological University for the 13-14 Mar finals; seeding round online",
+  "url": "https://ntunfc.org/events/hackathon-2027/",
+  "checked": "2026-12-28",
+  "eligibility": "Pre-university and university students in Singapore; teams of 3 to 5; online round, then finals",
+  "cutoffs": [],
+  "country": "SG",
+  "source": "https://ntunfc.org/events/hackathon-2027/",
+  "provider": "Organizer",
+  "applyUrl": ""
  },
  {
   "id": "organizer-hmi-hackathon-ksu-2027",
@@ -2096,6 +2428,70 @@
   "applyUrl": ""
  },
  {
+  "id": "organizer-redbrick-hacks-iv",
+  "title": "RedBrick Hacks IV",
+  "start": "2027-02-26",
+  "end": "2027-02-28",
+  "zone": "Asia/Kolkata",
+  "city": "Sonipat",
+  "region": "Haryana",
+  "mode": "In person",
+  "topic": "Hardware",
+  "venue": "Digital Makerspace, Ashoka University, Sonipat",
+  "url": "https://redbrickhacks.co/",
+  "checked": "2026-12-28",
+  "eligibility": "Undergraduate and master's students at Indian universities; teams of 1 to 4; shortlisted teams attend",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "2026-12-01",
+    "closes": "2027-01-16",
+    "zone": "",
+    "source": "https://redbrickhacks.co/",
+    "checked": "2026-12-28",
+    "note": "Organizer: applications opened 1 December 2026 and close 16 January 2027. Zone not stated.",
+    "status": ""
+   }
+  ],
+  "country": "IN",
+  "source": "https://redbrickhacks.co/",
+  "provider": "Organizer",
+  "applyUrl": "https://portal.redbrickhacks.co"
+ },
+ {
+  "id": "organizer-sinhgad-hackathon-2k27",
+  "title": "National Level Sinhgad Hackathon 2K27",
+  "start": "2027-02-26",
+  "end": "2027-02-27",
+  "zone": "Asia/Kolkata",
+  "city": "Pandharpur",
+  "region": "Maharashtra",
+  "mode": "In person",
+  "topic": "General",
+  "venue": "SKN Sinhgad College of Engineering, Pandharpur",
+  "url": "https://hackathon.sknscoe.ac.in/pages/landing_page.html",
+  "checked": "2026-12-28",
+  "eligibility": "Engineering students of any stream; teams of 4 to 6; shortlisted teams attend",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "",
+    "closes": "2027-01-23",
+    "zone": "",
+    "source": "https://hackathon.sknscoe.ac.in/pages/landing_page.html",
+    "checked": "2026-12-28",
+    "note": "Round 1 online idea submissions close 23 January 2027. Zone not stated.",
+    "status": ""
+   }
+  ],
+  "country": "IN",
+  "source": "https://hackathon.sknscoe.ac.in/pages/landing_page.html",
+  "provider": "Organizer",
+  "applyUrl": ""
+ },
+ {
   "id": "organizer-pakistan-hardware-hack-27",
   "title": "Pakistan Hardware Hack 27",
   "start": "2027-02-27",
@@ -2474,6 +2870,38 @@
   "source": "https://luma.com/ht2m9x4x?locale=pt-BR",
   "provider": "Organizer",
   "applyUrl": "https://luma.com/ht2m9x4x?locale=pt-BR"
+ },
+ {
+  "id": "organizer-mailam-builds-27",
+  "title": "Mailam Builds '27",
+  "start": "2027-03-12",
+  "end": "2027-03-13",
+  "zone": "Asia/Kolkata",
+  "city": "Mailam",
+  "region": "Tamil Nadu",
+  "mode": "In person",
+  "topic": "General",
+  "venue": "Mailam Engineering College, Mailam, Tindivanam",
+  "url": "https://hackindia.org/2027/mailam-builds27",
+  "checked": "2026-12-28",
+  "eligibility": "Students, developers and innovators; teams of 2 to 4",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "2026-11-03",
+    "closes": "2027-03-05T23:55",
+    "zone": "Asia/Kolkata",
+    "source": "https://hackindia.org/2027/mailam-builds27",
+    "checked": "2026-12-28",
+    "note": "Organizer page: registration closes Mar 5, 2027, 23:55 IST.",
+    "status": ""
+   }
+  ],
+  "country": "IN",
+  "source": "https://hackindia.org/2027/mailam-builds27",
+  "provider": "Organizer",
+  "applyUrl": ""
  },
  {
   "id": "organizer-unihack-2027",
@@ -2978,6 +3406,26 @@
   "source": "https://hanoi.checkpointhacks.org/",
   "provider": "Organizer",
   "applyUrl": "https://checkpoint-journeys-hanoi.devpost.com"
+ },
+ {
+  "id": "organizer-genaihack-indonesia-2027",
+  "title": "Gen AI Hack Indonesia 2027",
+  "start": "2027-03-20",
+  "end": "2027-03-21",
+  "zone": "Asia/Jakarta",
+  "city": "Jakarta",
+  "region": "ID",
+  "mode": "In person",
+  "topic": "AI",
+  "venue": "Indonesia Arena, GBK Senayan, Jakarta",
+  "url": "https://genaihack.id/",
+  "checked": "2026-12-28",
+  "eligibility": "Developers, designers, founders, students and operators; international builders welcome; teams of 1 to 4",
+  "cutoffs": [],
+  "country": "ID",
+  "source": "https://genaihack.id/",
+  "provider": "Organizer",
+  "applyUrl": ""
  },
  {
   "id": "organizer-rockethacks-2027",
@@ -5310,6 +5758,38 @@
   "source": "https://www.wehackutd.com/",
   "provider": "Organizer",
   "applyUrl": "https://www.wehackutd.com/register"
+ },
+ {
+  "id": "organizer-vgs-stem-challenge-2027",
+  "title": "International STEM Innovation Challenge 2027",
+  "start": "2027-04-20",
+  "end": "2027-04-22",
+  "zone": "Asia/Ho_Chi_Minh",
+  "city": "Ho Chi Minh City",
+  "region": "VN",
+  "mode": "In person",
+  "topic": "Sustainability",
+  "venue": "VGS, 69/68 Dang Thuy Tram, Binh Loi Trung, Ho Chi Minh City",
+  "url": "https://vgs.edu.vn/vi/events/international-stem-innovation-challenge-2027",
+  "checked": "2026-12-28",
+  "eligibility": "Students aged 14-18 from any international school in the Asia Pacific; teams of 4 to 5",
+  "cutoffs": [
+   {
+    "id": "hacker",
+    "label": "Applications",
+    "opens": "",
+    "closes": "2027-03-30",
+    "zone": "",
+    "source": "https://vgs.edu.vn/vi/events/international-stem-innovation-challenge-2027",
+    "checked": "2026-12-28",
+    "note": "Organizer: teams must register by March 30, 2027. Zone not stated.",
+    "status": ""
+   }
+  ],
+  "country": "VN",
+  "source": "https://vgs.edu.vn/vi/events/international-stem-innovation-challenge-2027",
+  "provider": "Organizer",
+  "applyUrl": ""
  },
  {
   "id": "organizer-brabanthack-27",
