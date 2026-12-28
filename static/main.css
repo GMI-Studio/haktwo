@@ -201,6 +201,14 @@ select {
   flex-shrink: 0;
   font-weight: 550;
 }
+#forYou {
+  max-width: clamp(220px, 23vw, 340px);
+}
+#forYou span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .filter.filtered,
 .filter[aria-expanded="true"] {
   background: #262521;
@@ -358,25 +366,6 @@ aside {
   padding: 0 0 13px;
   border-bottom: 1px solid var(--line);
 }
-.aside {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 16px;
-  min-width: 0;
-}
-#forYou {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 270px;
-}
-.sectionHead > :first-child {
-  white-space: nowrap;
-}
-#sources .sectionHead {
-  flex-wrap: wrap;
-  gap: 4px 14px;
-}
 h2 {
   font-size: 17px;
   letter-spacing: -0.035em;
@@ -391,10 +380,9 @@ footer,
 }
 #prefs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 14px 12px;
-  padding: 18px 0 20px;
-  border-bottom: 1px solid var(--line);
+  padding: 0 0 22px;
   font-size: 13px;
   color: var(--muted);
 }
@@ -568,6 +556,23 @@ footer,
 }
 .save svg {
   width: 21px;
+}
+.caret {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  cursor: pointer;
+}
+.caret svg {
+  width: 21px;
+}
+.group .pick[aria-expanded="true"] + .caret svg {
+  transform: rotate(180deg);
+}
+.hub {
+  background: #f7f5ee;
 }
 .save[aria-pressed="true"] {
   color: var(--accent);
@@ -769,7 +774,7 @@ dialog form button {
 .providerRow {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.providerRow > :first-child {
+.providerRow strong {
   font-size: 21px;
   font-weight: 600;
   letter-spacing: -0.04em;
@@ -860,6 +865,9 @@ footer {
   }
 }
 @media (max-width: 1020px) {
+  #prefs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .board {
     display: block;
   }
@@ -915,9 +923,20 @@ footer {
   h1 {
     font-size: clamp(38px, 11vw, 55px);
   }
-  .tools,
+  .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+  }
   .search {
     width: 100%;
+  }
+  /* Its own full row, so what it ranks for stays readable. */
+  #forYou {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-width: none;
+    justify-content: center;
   }
   .search {
     padding: 0 10px;
@@ -978,16 +997,6 @@ footer {
   .board {
     margin-top: 24px;
   }
-  .aside {
-    gap: 12px;
-  }
-  #forYou {
-    max-width: 48vw;
-    min-height: 28px;
-  }
-  #dates:has(+ .set) {
-    display: none;
-  }
   .sectionHead small {
     font-size: 10px;
     text-align: right;
@@ -1007,7 +1016,7 @@ footer {
   .row {
     grid-template-columns: minmax(0, 1fr) 38px;
   }
-  .row .save {
+  .row :is(.save, .caret) {
     width: 38px;
   }
   .pick {

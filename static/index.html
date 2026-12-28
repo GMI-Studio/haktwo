@@ -37,6 +37,18 @@
           /></label>
           <button
             class="filter"
+            id="forYou"
+            aria-expanded="false"
+            aria-controls="prefs"
+            hidden
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20">
+              <circle cx="10" cy="6" r="4" />
+              <path d="M2 19c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5" /></svg
+            ><span>For you</span>
+          </button>
+          <button
+            class="filter"
             id="filtersBtn"
             aria-expanded="false"
             aria-controls="filters"
@@ -88,6 +100,46 @@
           ><button id="clear" class="link">Reset filters</button>
         </div>
       </div>
+      <form id="prefs" aria-label="What suits you" hidden>
+        <label
+          >Country
+          <select id="prefCountry">
+            <option value="">Anywhere</option>
+          </select></label
+        >
+        <label
+          >City
+          <input
+            id="prefCity"
+            maxlength="80"
+            placeholder="Toronto"
+            autocomplete="off"
+        /></label>
+        <label
+          >Format
+          <select id="prefMode">
+            <option value="">Any format</option>
+            <option>In person</option>
+            <option>Hybrid</option>
+            <option>Online</option>
+          </select></label
+        >
+        <label
+          >Interests
+          <input
+            id="prefInterests"
+            maxlength="200"
+            placeholder="AI, health"
+            autocomplete="off"
+        /></label>
+        <label>Free from <input id="prefFrom" type="date" /></label>
+        <label>Until <input id="prefUntil" type="date" /></label>
+        <div class="prefEnd">
+          <button class="cta">Rank for me</button
+          ><button type="button" id="prefClear" class="link">Clear</button
+          ><small>Stays in this browser</small>
+        </div>
+      </form>
       <div
         id="weeks"
         role="group"
@@ -126,59 +178,8 @@
           <section aria-labelledby="result">
             <div class="sectionHead">
               <h2 id="result" aria-live="polite">Loading hackathons…</h2>
-              <span class="aside"
-                ><small id="dates"></small
-                ><button
-                  id="forYou"
-                  class="quiet"
-                  aria-expanded="false"
-                  aria-controls="prefs"
-                  hidden
-                >
-                  For you
-                </button></span
-              >
+              <small id="dates"></small>
             </div>
-            <form id="prefs" aria-label="What suits you" hidden>
-              <label
-                >Country
-                <select id="prefCountry">
-                  <option value="">Anywhere</option>
-                </select></label
-              >
-              <label
-                >City
-                <input
-                  id="prefCity"
-                  maxlength="80"
-                  placeholder="Toronto"
-                  autocomplete="off"
-              /></label>
-              <label
-                >Format
-                <select id="prefMode">
-                  <option value="">Any format</option>
-                  <option>In person</option>
-                  <option>Hybrid</option>
-                  <option>Online</option>
-                </select></label
-              >
-              <label
-                >Interests
-                <input
-                  id="prefInterests"
-                  maxlength="200"
-                  placeholder="AI, health"
-                  autocomplete="off"
-              /></label>
-              <label>Free from <input id="prefFrom" type="date" /></label>
-              <label>Until <input id="prefUntil" type="date" /></label>
-              <div class="prefEnd">
-                <button class="cta">Rank for me</button
-                ><button type="button" id="prefClear" class="link">Clear</button
-                ><small>Stays in this browser</small>
-              </div>
-            </form>
             <div id="list"></div>
             <div id="more" hidden>
               <small id="moreCount"></small

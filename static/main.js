@@ -45,6 +45,8 @@ let items = [],
   storageWarning = "",
   applyFocus = -1,
   shown = [],
+  rows = [],
+  opened = new Set(),
   limit = PAGE,
   planNotes = new Map(),
   planVersion = 0,
@@ -133,9 +135,9 @@ function showPrefs() {
     prefs.interests,
     prefs.availableFrom || prefs.availableUntil ? "my dates" : "",
   ].filter(Boolean);
-  $("forYou").textContent = ranked() ? "For you: " + parts.join(", ") : "For you";
-  $("forYou").classList.toggle("set", ranked());
-  $("forYou").title = ranked() ? "Edit what suits you" : "Rank by what suits you";
+  const text = ranked() ? "For you: " + parts.join(", ") : "For you";
+  $("forYou").querySelector("span").textContent = text;
+  $("forYou").title = ranked() ? text : "Rank by what suits you";
 }
 function openPrefs(open) {
   $("prefs").hidden = !open;
@@ -367,7 +369,18 @@ const topics = (e) =>
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean);
-const listedBy = (e) => e.provider || "Organizer";
+// "General" only means no theme was listed, so it is never shown as one.
+const theme = (e) => (e.topic === "General" ? "" : e.topic);
+// Rows checked by hand on the organizer's page have no directory to credit.
+const OWN = "Organizers’ own sites";
+const directory = (e) =>
+  ["", "Organizer", "Haktwo"].includes(e.provider || "") ? "" : e.provider;
+// Some listings only exist on the directory, so their link is that page.
+const onDirectory = (e) =>
+  !!directory(e) &&
+  (e.url === e.source ||
+    (e.provider === "MLH" && /(^|\.)mlh\.(com|io)$/.test(host(e.url))));
+const listedBy = (e) => directory(e) || OWN;
 const external = (parent, label, url) => {
   const a = add(parent, "a", label);
   a.href = web(url);
@@ -409,7 +422,7 @@ function detail(el, e) {
   const { state, windows } = applicationOf(e);
   print(el, e);
   const banner = add(el, "div", "", "logo");
-  add(banner, "small", e.topic);
+  add(banner, "small", theme(e) || place(e));
   star(banner, e);
   add(el, "h3", e.title);
   add(
@@ -440,7 +453,7 @@ function detail(el, e) {
     "Location",
     [e.venue === e.city ? "" : e.venue, place(e)].filter(Boolean).join(", "),
   );
-  field("Eligibility", e.eligibility || "Check the organizer’s requirements.");
+  if (e.eligibility) field("Eligibility", e.eligibility);
   const other = items.filter(
     (x) => saved.has(x.id) && marks[x.id] !== "skipped" && overlap(x, e),
   );
@@ -448,11 +461,10 @@ function detail(el, e) {
     field("Overlaps your saved dates", other.map((x) => x.title).join(", "));
   const reasons = reasonsFor(e).list;
   if (reasons.length) field("For you", reasons.join(" · "));
-  if (e.provider || web(e.source)) {
+  if (directory(e) && !onDirectory(e)) {
     const cell = field("Listed by");
-    const label = e.provider || host(e.source);
-    if (web(e.source)) external(cell, label + " ↗", e.source);
-    else cell.textContent = label;
+    if (web(e.source)) external(cell, directory(e) + " ↗", e.source);
+    else cell.textContent = directory(e);
   }
   const prior = feedByHost.get(host(e.url));
   if (prior)
@@ -471,7 +483,12 @@ function detail(el, e) {
   if (canApply)
     external(actions, "Apply" + (away ? " on " + host(form) : "") + " ↗", form)
       .className = "cta";
-  else if (site) external(actions, "Event site ↗", site).className = "cta";
+  else if (site)
+    external(
+      actions,
+      onDirectory(e) ? "View on " + e.provider + " ↗" : "Event site ↗",
+      site,
+    ).className = "cta";
   const links = add(actions, "span", "", "links");
   if (canApply && site && site !== form) external(links, "Event site ↗", site);
   const calendar = add(links, "a", "Add to calendar ↓");
@@ -501,24 +518,24 @@ function detail(el, e) {
       };
     }
   }
-  for (const c of cutoffs) {
-    const line = add(el, "p", "", "fine");
-    if (cutoffs.length > 1) line.append(c.label + ": ");
-    if (c.note) line.append(c.note + " ");
-    external(line, host(c.source) + " ↗", c.source);
-    line.append(
-      " · Checked " + c.checked + (stale(c.checked) ? " · Recheck" : ""),
-    );
+  for (const c of cutoffs)
+    if (c.note)
+      add(el, "p", (cutoffs.length > 1 ? c.label + ": " : "") + c.note, "fine");
+  // One line for where this was read and when, using the oldest check.
+  const pages = new Map(onDirectory(e) ? [] : [[host(e.url), e.url]]);
+  for (const c of cutoffs)
+    if (web(c.source)) pages.set(host(c.source), c.source);
+  const checked = [e.checked, ...cutoffs.map((c) => c.checked)].sort()[0];
+  const stamp = add(el, "p", "", "stamp");
+  for (const [name, url] of pages) {
+    external(stamp, name + " ↗", url);
+    stamp.append(" · ");
   }
-  add(
-    el,
-    "span",
-    host(e.url) +
-      " · Checked " +
-      e.checked +
-      (stale(e.checked) ? " · Recheck dates" : "") +
-      (e.rev ? " · Listing corrected" : ""),
-    "stamp",
+  stamp.append(
+    "Checked " +
+      checked +
+      (stale(checked) ? " · Recheck" : "") +
+      (e.rev ? " · Corrected" : ""),
   );
 }
 
@@ -594,18 +611,70 @@ function drawWeeks(filtered) {
   strip.scrollLeft = scroll;
 }
 
-function drawRow(e) {
+// One programme can run in dozens of cities on the same dates through one form.
+// Without a place in mind those hubs are one row that opens; a search, a chosen
+// country or city, or a nearby match lists them directly.
+const placeless = () =>
+  !view && !$("search").value.trim() && !$("country").value && !$("region").value;
+const nearby = (e) =>
+  $("sort").value === "match" &&
+  reasonsFor(e).list.some((r) => r === "In your country" || r === "In " + e.city);
+function sharedTitle(list) {
+  const [first, ...rest] = list.map((e) => e.title.split(" "));
+  let n = 0;
+  while (first[n] && rest.every((words) => words[n] === first[n])) n++;
+  return first.slice(0, n).join(" ").replace(/[\s,:–—-]+$/, "");
+}
+function layout() {
+  const sets = new Map(),
+    listed = new Set();
+  if (placeless())
+    for (const e of shown) {
+      if (!web(e.applyUrl)) continue;
+      const key = [e.applyUrl, e.start, e.end].join(" ");
+      if (nearby(e)) {
+        listed.add(key);
+        continue;
+      }
+      sets.set(key, [...(sets.get(key) || []), e]);
+    }
+  const owner = new Map();
+  for (const [key, list] of sets) {
+    const title = list.length > 4 && sharedTitle(list);
+    if (!title) continue;
+    const group = { key, title, list, more: listed.has(key), drawn: false };
+    for (const e of list) owner.set(e, group);
+  }
+  rows = [];
+  for (const e of shown) {
+    const group = owner.get(e);
+    if (!group) rows.push({ e });
+    else if (!group.drawn) {
+      group.drawn = true;
+      rows.push({ e, group });
+      if (opened.has(group.key))
+        for (const hub of [...group.list].sort((a, b) =>
+          a.title.localeCompare(b.title),
+        ))
+          rows.push({ e: hub, hub: true });
+    }
+  }
+}
+function drawRow({ e, group, hub }) {
   const row = add(
     $("list"),
     "div",
     "",
-    "row" + (chosen === e.id ? " selected" : ""),
+    "row" +
+      (group ? " group" : hub ? " hub" : "") +
+      (!group && chosen === e.id ? " selected" : ""),
   );
-  row.dataset.id = e.id;
   const pick = add(row, "button", "", "pick");
   pick.setAttribute(
     "aria-expanded",
-    String(chosen === e.id && !compact.matches),
+    String(
+      group ? opened.has(group.key) : chosen === e.id && !compact.matches,
+    ),
   );
   const year = e.start.slice(0, 4);
   const dt = add(pick, "span", "", "date");
@@ -629,17 +698,15 @@ function drawRow(e) {
     crosses ? "long" : "",
   );
   print(add(pick, "span", "", "thumbnail"), e, true);
-  const where = place(e);
   const mid = add(pick, "span", "", "title");
-  add(mid, "strong", e.title);
+  add(mid, "strong", group ? group.title : e.title);
   const sub = add(mid, "span", "", "sub");
-  const abroad = e.country && !["CA", "US"].includes(e.country);
-  add(sub, "span", (abroad ? where : e.city) + " · ", "phoneCity");
+  add(sub, "span", "", "phoneCity");
   add(sub, "span", "", "topic");
   const side = add(pick, "span", "", "where");
-  add(side, "span", where, "city");
+  add(side, "span", group ? spots(group) : place(e), "city");
   const line = brief(e);
-  if (saved.has(e.id) && marks[e.id])
+  if (!group && saved.has(e.id) && marks[e.id])
     add(
       side,
       "span",
@@ -647,8 +714,7 @@ function drawRow(e) {
       "apply" + (marks[e.id] === "applied" ? " yes" : ""),
     );
   else if (line) add(side, "span", line[0], "apply " + line[1]);
-  else if (e.provider) add(side, "span", e.provider, "via");
-  annotate(row, e);
+  else if (directory(e)) add(side, "span", directory(e), "via");
   pick.onkeydown = (event) => {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "ArrowDown" && !row.nextElementSibling) more();
@@ -662,13 +728,38 @@ function drawRow(e) {
     if (!target) return;
     event.preventDefault();
     target.focus();
-    if (!compact.matches) target.click();
+    if (!compact.matches && target.parentElement.dataset.id) target.click();
   };
+  if (group) {
+    row.dataset.group = group.key;
+    annotate(row, e, group);
+    const flip = () => {
+      if (!opened.delete(group.key)) opened.add(group.key);
+      render();
+      [...$("list").children]
+        .find((r) => r.dataset.group === group.key)
+        ?.firstElementChild.focus({ preventScroll: true });
+    };
+    pick.onclick = flip;
+    const caret = add(row, "span", "", "caret");
+    caret.innerHTML =
+      '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    caret.onclick = flip;
+    return;
+  }
+  row.dataset.id = e.id;
+  annotate(row, e);
   pick.onclick = () => select(e);
   star(row, e);
 }
-// The line under a title: the plan in Saved, otherwise a match or the topic.
-function annotate(row, e) {
+// Two hubs can share a city, so only call them cities when each has its own.
+const spots = ({ list, more }) =>
+  list.length +
+  (more ? " more" : "") +
+  (new Set(list.map(place)).size === list.length ? " cities" : " locations");
+// The line under a title: the plan in Saved, otherwise a match, the theme or
+// the venue.
+function annotate(row, e, group) {
   const line = row.querySelector(".topic");
   const note = view && planNotes.get(e.id);
   row.classList.toggle("excluded", !!note?.excluded);
@@ -676,35 +767,51 @@ function annotate(row, e) {
     good = !!note?.fits,
     bad = false;
   if (!note && $("sort").value === "match") {
-    const { list, blocked, matched } = reasonsFor(e);
+    let { list, blocked, matched } = reasonsFor(e);
+    if (group) {
+      // A folded set only claims what holds for every hub in it.
+      const all = group.list.map((x) => reasonsFor(x).list);
+      list = list.filter(
+        (r) => !/not (listed|confirmed)/.test(r) && all.every((l) => l.includes(r)),
+      );
+    }
     good = matched && !blocked && list.length > 0;
-    bad = !!blocked;
+    bad = !!blocked && list.length > 0;
     if (good || bad) text = (good ? "✓ " : "") + list[0];
   }
-  const plain = [
+  const venue = !group && e.venue !== e.city ? e.venue : "";
+  text ||= [
     isOn(e) ? "On now" : "",
-    e.topic,
+    row.classList.contains("hub") ? venue || theme(e) : theme(e) || venue,
     e.mode === "In person" || e.mode === place(e) ? "" : e.mode,
   ]
     .filter(Boolean)
     .join(" · ");
+  const abroad = e.country && !["CA", "US"].includes(e.country);
+  row.querySelector(".phoneCity").textContent =
+    (group ? spots(group) : abroad ? place(e) : e.city) +
+    (text ? " · " : "");
   line.classList.toggle("yes", good);
   line.classList.toggle("clash", bad);
-  line.textContent = text || plain;
+  line.textContent = text;
 }
-// Large catalogs fill in as you scroll, then on request so the footer stays
-// reachable.
+// Large catalogs fill in a page at a time, on request, so the footer stays
+// reachable and nothing moves under the pointer.
 function fill() {
-  for (const e of shown.slice($("list").querySelectorAll(".row").length, limit))
-    drawRow(e);
-  const left = shown.length - Math.min(limit, shown.length);
-  $("more").hidden = !left;
-  $("moreCount").textContent =
-    "Showing " + (shown.length - left) + " of " + shown.length;
+  for (const entry of rows.slice($("list").querySelectorAll(".row").length, limit))
+    drawRow(entry);
+  const visible = covered();
+  $("more").hidden = limit >= rows.length;
+  $("moreCount").textContent = "Showing " + visible + " of " + shown.length;
   drawTally();
 }
+// Events on screen, counting every hub a folded row stands for once.
+const covered = () =>
+  rows
+    .slice(0, limit)
+    .reduce((n, { group, hub }) => n + (hub ? 0 : group ? group.list.length : 1), 0);
 function more() {
-  if (limit >= shown.length) return;
+  if (limit >= rows.length) return;
   limit += PAGE;
   fill();
 }
@@ -714,8 +821,8 @@ function drawTally() {
     ? shown.length
       ? "Planning " + count(shown.filter((e) => marks[e.id] !== "skipped").length)
       : ""
-    : limit < shown.length
-      ? limit + " of " + shown.length + " shown"
+    : limit < rows.length
+      ? covered() + " of " + shown.length + " shown"
       : years.join(" / ");
 }
 
@@ -763,13 +870,22 @@ function fillMenus() {
     undefined,
     false,
   );
-  menu("topic", base, topics);
+  menu("topic", base, topics, (v) => (v === "General" ? "No theme listed" : v));
   menu("mode", base, (e) => [e.mode], undefined, false);
   menu("provider", base, (e) => [listedBy(e)]);
 }
 
 const shortlisted = () =>
   items.filter((e) => saved.has(e.id) && ($("past").checked || !isPast(e)));
+
+// Sort by the day a row shows. closesFrom is an early bound when only a date was
+// published, so it can only break ties within that day.
+function dueDay(e, a = applicationOf(e)) {
+  const c = possible(a.state) && nextWindow(e, a);
+  const day = c && (a.state === "upcoming" ? c.opens : c.closes);
+  if (day) return day.slice(0, 10);
+  return a.state === "closed" ? "9999" : isOn(e) ? "9998b" : "9998a";
+}
 
 const refilter = () => {
   limit = PAGE;
@@ -824,9 +940,7 @@ function render() {
   shown = filtered.filter(
     (e) => !week || (e.start <= plus(week, 6) && e.end >= week),
   );
-  const cutoff = (e) =>
-    (possible(applicationOf(e).state) && nextWindow(e)?.closesFrom) ||
-    (bucket(e) === "closed" ? "9999" : isOn(e) ? "9998b" : "9998a");
+  const cutoff = (e) => dueDay(e) + "T" + (nextWindow(e)?.closesFrom || "");
   const by = {
     cutoff: (a, b) =>
       cutoff(a).localeCompare(cutoff(b)) || a.start.localeCompare(b.start),
@@ -846,13 +960,18 @@ function render() {
     !!wanted +
     $("past").checked +
     ($("sort").value !== defaultSort());
+  $("forYou").classList.toggle(
+    "filtered",
+    ranked() && $("sort").value === "match",
+  );
   $("filtersBtn").classList.toggle("filtered", !!active);
   $("filterCount").hidden = !active;
   $("filterCount").textContent = active;
+  layout();
   let selected = shown.find((e) => e.id === chosen);
   if (!selected) {
     if ($("mobile").open) $("mobile").close();
-    selected = shown[0];
+    selected = (rows.find((r) => !r.group) || rows[0])?.e;
     chosen = selected?.id;
   }
   gallery.disconnect();
@@ -886,7 +1005,7 @@ function haystack(e) {
       fold(
         [
           e.title,
-          e.topic,
+          theme(e),
           e.mode,
           e.city,
           e.region,
@@ -909,6 +1028,7 @@ function reset() {
   wanted = "";
   week = "";
   chosen = null;
+  opened.clear();
   refilter();
 }
 
@@ -916,7 +1036,17 @@ async function drawSources() {
   drawProviders({});
   drawSheet();
   try {
-    drawProviders((await json("/catalog-health")).sources || {});
+    const { sources = {} } = await json("/catalog-health");
+    const label = {
+      mlh: "MLH",
+      globalfeed: "Hack Club Hackathons",
+      organizer: OWN,
+    };
+    drawProviders(
+      Object.fromEntries(
+        Object.entries(sources).map(([k, v]) => [label[k] || k, v]),
+      ),
+    );
   } catch {
     // The list above already works from the loaded catalog.
   }
@@ -928,23 +1058,27 @@ function drawProviders(health) {
         (m, e) => m.set(listedBy(e), [...(m.get(listedBy(e)) || []), e]),
         new Map(),
       );
-  const flat = (s) => fold(s).replace(/[^a-z0-9]/g, "");
-  const reports = new Map(Object.entries(health).map(([k, v]) => [flat(k), v]));
-  $("providerCount").textContent =
-    count(items.length) +
-    " from " +
-    groups.size +
-    (groups.size === 1 ? " source" : " sources");
+  const reports = new Map(Object.entries(health));
+  $("providerCount").textContent = count(items.length);
   $("catalogDate").textContent =
     "Checked " + (items.map((e) => e.checked).sort().at(-1) || "never");
   $("providers").replaceChildren();
   function line(name, list, report) {
     const row = add($("providers"), "div", "", "providerRow");
     // Organizer listings span many sites, so only a shared one gets a link.
+    const cell = add(row, "div");
     const origins = new Set(list.map((e) => web(e.source) && new URL(e.source).origin));
-    const [origin] = origins;
-    if (origin && origins.size === 1) external(row, name + " ↗", origin);
-    else add(row, "span", name);
+    const home = { MLH: "https://www.mlh.com/events" }[name];
+    const origin = home || (origins.size === 1 && [...origins][0]);
+    if (name === OWN) {
+      add(cell, "strong", name);
+      add(cell, "p", "Dates and links checked on each event’s page", "sub");
+    } else {
+      const title = add(cell, "strong");
+      if (origin) external(title, name + " ↗", origin);
+      else title.textContent = name;
+      add(cell, "p", "Public hackathon directory", "sub");
+    }
     const live = list.filter((e) => !isPast(e)).length;
     if (live) {
       const btn = add(row, "button", count(live) + " →");
@@ -973,12 +1107,12 @@ function drawProviders(health) {
   for (const [name, list] of [...groups].sort(
     (a, b) => b[1].length - a[1].length,
   )) {
-    line(name, list, reports.get(flat(name)));
-    reports.delete(flat(name));
+    line(name, list, reports.get(name));
+    reports.delete(name);
   }
   // A source that never delivered still says so.
-  for (const [name, report] of Object.entries(health))
-    if (reports.has(flat(name)) && report?.error) line(name, [], report);
+  for (const [name, report] of reports)
+    if (report?.error) line(name, [], report);
 }
 function drawSheet() {
   $("sheetArchive").hidden = !feed.rows.length;
@@ -1114,9 +1248,10 @@ function drawApply(shortlist, plan) {
   const list = $("apply");
   list.replaceChildren();
   const local = new Map(shortlist.map((e) => [e.id, e]));
-  const queue = (plan.applyOrder || []).filter(
-    (id) => local.has(id) && !marks[id],
-  );
+  const due = (id) => dueDay(local.get(id), plan.applications?.[id]);
+  const queue = (plan.applyOrder || [])
+    .filter((id) => local.has(id) && !marks[id])
+    .sort((a, b) => due(a).localeCompare(due(b)));
   for (const id of queue) {
     const e = local.get(id),
       a = plan.applications?.[id] || applicationOf(e);
@@ -1128,8 +1263,11 @@ function drawApply(shortlist, plan) {
     pick.onclick = () => select(e);
     const actions = add(item, "span", "", "applyActions");
     const form = a.state !== "upcoming" && web(e.applyUrl);
-    external(actions, form ? "Apply ↗" : "Site ↗", form || e.url).className =
-      "quiet";
+    external(
+      actions,
+      form ? "Apply ↗" : (onDirectory(e) ? e.provider : "Site") + " ↗",
+      form || e.url,
+    ).className = "quiet";
     for (const [value, label] of [
       ["applied", "Applied"],
       ["skipped", "Skip"],
@@ -1154,7 +1292,7 @@ function drawApply(shortlist, plan) {
 
 function drawNotes(notes) {
   planNotes = new Map(notes);
-  for (const row of document.querySelectorAll("#list .row"))
+  for (const row of document.querySelectorAll("#list .row[data-id]"))
     annotate(row, byId.get(row.dataset.id));
 }
 async function drawPlan(results) {
@@ -1321,12 +1459,6 @@ $("moreBtn").onclick = () => {
   more();
   $("list").children[next]?.querySelector(".pick").focus();
 };
-new IntersectionObserver(
-  ([entry]) => {
-    if (entry.isIntersecting && limit < PAGE * 5) more();
-  },
-  { rootMargin: "500px 0px" },
-).observe($("more"));
 const tabs = new ResizeObserver(slideTab);
 for (const el of document.querySelectorAll("nav,nav button")) tabs.observe(el);
 
