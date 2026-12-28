@@ -28,18 +28,35 @@ const overlap = (a, b) =>
   a.id !== b.id && a.startUTC < b.endUTC && b.startUTC < a.endUTC;
 const count = (n) => n + (n === 1 ? " hackathon" : " hackathons");
 const compact = matchMedia("(max-width:1020px)");
+const PAGE = 40;
 let items = [],
+  byId = new Map(),
+  clock = Date.now(),
+  loadedAt = 0,
   saved = new Set(),
   marks = {},
+  prefs = {},
   view = false,
+  tab = "browse",
   chosen,
   week = "",
   wanted = "",
   priority = "",
   storageWarning = "",
-  applyFocus = -1;
+  applyFocus = -1,
+  shown = [],
+  limit = PAGE,
+  planNotes = new Map(),
+  planVersion = 0,
+  feed = { rows: [] },
+  feedByHost = new Map(),
+  itemByHost = new Map(),
+  searchVersion = 0,
+  page = 0,
+  timer;
 
-// Browser storage. Ids missing from this catalog are kept for later.
+// Browser storage. Ids missing from this catalog are kept for later, and ids
+// that moved to another provider follow the event's aliases.
 const savedKey = "haktwo.local.v1";
 const planKey = "haktwo.schedule.v1";
 const markKey = "haktwo.applications.v1";
@@ -59,22 +76,103 @@ function load(key, fallback) {
   }
 }
 function readStorage() {
+  const moved = new Map();
+  for (const e of items)
+    for (const old of e.aliases || []) if (!byId.has(old)) moved.set(old, e.id);
+  const current = (id) => moved.get(id) || id;
   const ids = load(savedKey, []);
-  saved = new Set(Array.isArray(ids) ? ids : []);
-  const plan = load(planKey, {});
-  priority = saved.has(plan?.pin) ? plan.pin : "";
-  const hours = String(plan?.hours);
-  $("gap").value = Array.from($("gap").options).some((o) => o.value === hours)
-    ? hours
-    : "0";
+  const list = Array.isArray(ids) ? ids : [];
+  saved = new Set(list.map(current));
+  if (list.some((id) => moved.has(id))) store(savedKey, [...saved]);
   const stored = load(markKey, {});
   marks =
     stored && typeof stored === "object" && !Array.isArray(stored)
       ? stored
       : {};
+  const old = Object.keys(marks).filter((id) => moved.has(id));
+  for (const id of old) {
+    marks[current(id)] ??= marks[id];
+    delete marks[id];
+  }
+  if (old.length) store(markKey, marks);
+  const plan = load(planKey, {});
+  priority = saved.has(current(plan?.pin)) ? current(plan.pin) : "";
+  const hours = String(plan?.hours);
+  $("gap").value = Array.from($("gap").options).some((o) => o.value === hours)
+    ? hours
+    : "0";
+  if (priority && priority !== plan.pin) savePlan();
+  readPrefs();
 }
 const savePlan = () =>
   store(planKey, { pin: priority, hours: $("gap").value });
+
+// What suits this person. match.js scores and stores it, this file edits it.
+const matcher = window.HaktwoMatch;
+const prefFields = {
+  prefCountry: "country",
+  prefCity: "city",
+  prefMode: "mode",
+  prefInterests: "interests",
+  prefFrom: "availableFrom",
+  prefUntil: "availableUntil",
+};
+const ranked = () => !!matcher?.active(prefs);
+function readPrefs() {
+  if (!matcher) return;
+  prefs = matcher.load();
+  showPrefs();
+}
+function showPrefs() {
+  const option = $("sort").options[0];
+  option.hidden = option.disabled = !ranked();
+  $("prefClear").hidden = !ranked();
+  const parts = [
+    prefs.city || (prefs.country && countryName(prefs.country)),
+    prefs.mode,
+    prefs.interests,
+    prefs.availableFrom || prefs.availableUntil ? "my dates" : "",
+  ].filter(Boolean);
+  $("forYou").textContent = ranked() ? "For you: " + parts.join(", ") : "For you";
+  $("forYou").classList.toggle("set", ranked());
+  $("forYou").title = ranked() ? "Edit what suits you" : "Rank by what suits you";
+}
+function openPrefs(open) {
+  $("prefs").hidden = !open;
+  $("forYou").setAttribute("aria-expanded", open);
+  if (!open) return;
+  const select = $("prefCountry");
+  select.length = 1;
+  const codes = new Set(items.map((e) => e.country).filter(Boolean));
+  if (prefs.country) codes.add(prefs.country);
+  for (const [name, code] of [...codes].map((c) => [countryName(c), c]).sort())
+    select.append(new Option(name, code));
+  for (const [id, key] of Object.entries(prefFields))
+    $(id).value = prefs[key] || "";
+  $("prefUntil").min = $("prefFrom").value;
+  select.focus({ preventScroll: true });
+}
+function applyPrefs(next) {
+  prefs = next;
+  if (!matcher.save(prefs))
+    storageWarning = "Changes are kept for this tab only.";
+  showPrefs();
+  openPrefs(false);
+  $("sort").value = defaultSort();
+  chosen = null;
+  refilter();
+  $("forYou").focus({ preventScroll: true });
+}
+// match.js lists blockers first, then matches, then caveats. Application
+// wording is left out here because every row and detail already carries it.
+const BLOCKED = ["Outside your dates", "Runs past your dates"];
+function reasonsFor(e) {
+  if (!ranked()) return { list: [] };
+  const { score, reasons } = matcher.score(e, prefs);
+  const list = reasons.filter((r) => !/applications|cutoff|has ended/i.test(r));
+  return { list, blocked: BLOCKED.includes(list[0]), matched: score > 0 };
+}
+const defaultSort = () => (view ? "date" : ranked() ? "match" : "cutoff");
 
 function toggle(id) {
   if (saved.has(id)) {
@@ -87,7 +185,6 @@ function toggle(id) {
     }
   } else saved.add(id);
   store(savedKey, [...saved]);
-  if (view) setItems(items);
   render();
   const next = $(
     compact.matches && $("mobile").open ? "sheet" : "list",
@@ -121,8 +218,8 @@ function star(parent, e) {
 // Application state and "today" come from the server clock.
 const applicationOf = (e) =>
   e.application || { state: "unknown", next: null, windows: {} };
-const now = () => Date.parse(applicationOf(items[0] || {}).asOf) || Date.now();
-const isPast = (e) => Date.parse(e.endUTC) <= now();
+const isPast = (e) => Date.parse(e.endUTC) <= clock;
+const isOn = (e) => Date.parse(e.startUTC) <= clock && !isPast(e);
 const possible = (state) =>
   ["open", "before", "check", "upcoming"].includes(state);
 const bucket = (e) => {
@@ -207,22 +304,16 @@ function status(parent, c, state, year) {
   }
   return el;
 }
-function summary(parent, e, a = applicationOf(e)) {
-  const windows = e.cutoffs || [];
-  let c = nextWindow(e, a);
-  if (!c && a.state === "closed")
-    c = [...windows].sort((x, y) => x.closes.localeCompare(y.closes)).at(-1);
-  const el = status(parent, c, a.state);
-  if (windows.length > 1) {
-    el.append(" ");
-    add(
-      el,
-      "span",
-      (a.next && c ? c.label + " · " : "") + windows.length + " windows",
-      "gap",
-    );
-  }
-  return el;
+// One short line for lists. The selected event carries the full wording.
+function brief(e, a = applicationOf(e)) {
+  const c = nextWindow(e, a);
+  const day = (field) => date(c[field].slice(0, 10));
+  if (a.state === "closed") return ["Applications closed", ""];
+  if (a.state === "check") return ["May have closed", "act"];
+  if (a.state === "upcoming" && c?.opens) return ["Opens " + day("opens"), ""];
+  if (possible(a.state) && c?.closes)
+    return ["Apply by " + day("closes"), "act"];
+  return null;
 }
 function localTime(c) {
   if (!c.zone || c.closes.length <= 10 || !c.closesFrom) return "";
@@ -243,59 +334,153 @@ function localTime(c) {
     : "Your time: " +
         at.toLocaleString("en-US", { ...opt, timeZoneName: "short" });
 }
-const stale = (checked) => (now() - Date.parse(checked)) / D > 31;
+const stale = (checked) => (clock - Date.parse(checked)) / D > 31;
 const range = (e) =>
   date(e.start) + (e.end !== e.start ? " – " + date(e.end) : "");
 
-function windowsList(el, e) {
-  const section = add(el, "section", "", "windows");
-  add(section, "h4", "Applications");
-  const windows = e.cutoffs || [];
-  if (!windows.length) {
-    status(section, null, "unknown");
-    add(section, "p", "Check the organizer’s site before planning on it.");
+// Places, links and listing sources
+const web = (url) => (/^https?:\/\//i.test(url || "") ? url : "");
+const host = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
   }
-  for (const c of windows) {
-    const state = applicationOf(e).windows[c.id] || "unknown";
-    const item = add(section, "div", "", "window");
-    add(item, "strong", c.label);
-    status(item, c, state, true);
-    if (state !== "upcoming" && c.opens)
-      add(item, "p", "Opens " + published(c, "opens", true));
-    if (state === "upcoming" && c.closes)
-      add(item, "p", "Closes " + published(c, "closes", true));
-    if (state === "check" && missing(c, "closes") === "")
-      add(item, "p", "Confirm the cutoff with the organizer.");
-    const mine = localTime(c);
-    if (mine) add(item, "p", mine);
-    if (c.note) add(item, "p", c.note);
-    const source = add(item, "p", "", "source");
-    external(source, new URL(c.source).hostname + " ↗", c.source);
-    source.append(
-      " · checked " + c.checked + (stale(c.checked) ? " · recheck" : ""),
-    );
+};
+const names = new Intl.DisplayNames(["en"], { type: "region" });
+const countryName = (code) => {
+  try {
+    return names.of(code);
+  } catch {
+    return code;
   }
+};
+function place(e) {
+  if (e.city === "Online") return "Online";
+  const local = !e.country || ["CA", "US"].includes(e.country);
+  const area =
+    local && e.region !== e.country ? e.region : countryName(e.country);
+  return [...new Set([e.city, area].filter(Boolean))].join(", ");
+}
+const topics = (e) =>
+  e.topic
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+const listedBy = (e) => e.provider || "Organizer";
+const external = (parent, label, url) => {
+  const a = add(parent, "a", label);
+  a.href = web(url);
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+};
+
+// Artwork comes from skyline.js. Rows only hold pixels while near the screen.
+const artwork = new WeakMap();
+function paint(canvas, e) {
+  canvas.width = 240;
+  canvas.height = 101;
+  window.paintSkyline?.(canvas, e);
+}
+const gallery = new IntersectionObserver(
+  (entries) => {
+    for (const { target, isIntersecting } of entries)
+      if (!isIntersecting) target.width = target.height = 0;
+      else if (!target.width) paint(target, artwork.get(target));
+  },
+  { rootMargin: "400px 0px" },
+);
+function print(parent, e, lazy) {
+  const canvas = add(parent, "canvas", "", "print");
+  canvas.setAttribute("aria-hidden", "true");
+  if (!lazy) return paint(canvas, e);
+  canvas.width = canvas.height = 0;
+  artwork.set(canvas, e);
+  gallery.observe(canvas);
 }
 
 function detail(el, e) {
+  el.classList.toggle("fresh", !!e && el.dataset.event !== e.id);
+  if (el.dataset.event !== e?.id) el.scrollTop = 0;
+  el.dataset.event = e?.id || "";
   el.replaceChildren();
   if (!e) return;
-  const top = add(el, "div", "", "detailHead");
-  add(top, "small", e.topic + " · " + e.mode);
-  star(top, e);
+  const { state, windows } = applicationOf(e);
+  print(el, e);
+  const banner = add(el, "div", "", "logo");
+  add(banner, "small", e.topic);
+  star(banner, e);
   add(el, "h3", e.title);
-  const when = add(el, "p", "", "attend");
-  add(when, "span", "Hackathon ");
-  add(when, "b", range(e) + ", " + e.end.slice(0, 4));
+  add(
+    el,
+    "p",
+    range(e) + ", " + e.end.slice(0, 4) + " · " + e.mode + (isOn(e) ? " · On now" : ""),
+    "when",
+  );
+  const dl = add(el, "dl");
+  function field(label, text = "") {
+    add(dl, "dt", label);
+    return add(dl, "dd", text);
+  }
+  const cutoffs = e.cutoffs || [];
+  if (!cutoffs.length) status(field("Apply"), null, "unknown");
+  for (const c of cutoffs) {
+    const kind = windows[c.id] || "unknown";
+    const cell = field(cutoffs.length > 1 ? c.label : "Apply");
+    status(cell, c, kind, true);
+    if (kind !== "upcoming" && c.opens)
+      add(cell, "span", "Opens " + published(c, "opens", true), "gap");
+    if (kind === "upcoming" && c.closes)
+      add(cell, "span", "Closes " + published(c, "closes", true), "gap");
+    const mine = localTime(c);
+    if (mine) add(cell, "span", mine, "gap");
+  }
+  field(
+    "Location",
+    [e.venue === e.city ? "" : e.venue, place(e)].filter(Boolean).join(", "),
+  );
+  field("Eligibility", e.eligibility || "Check the organizer’s requirements.");
+  const other = items.filter(
+    (x) => saved.has(x.id) && marks[x.id] !== "skipped" && overlap(x, e),
+  );
+  if (other.length)
+    field("Overlaps your saved dates", other.map((x) => x.title).join(", "));
+  const reasons = reasonsFor(e).list;
+  if (reasons.length) field("For you", reasons.join(" · "));
+  if (e.provider || web(e.source)) {
+    const cell = field("Listed by");
+    const label = e.provider || host(e.source);
+    if (web(e.source)) external(cell, label + " ↗", e.source);
+    else cell.textContent = label;
+  }
+  const prior = feedByHost.get(host(e.url));
+  if (prior)
+    external(
+      field("Same site in source sheet"),
+      prior.label + " ↗",
+      feed.source + "&range=A" + prior.line + ":C" + prior.line,
+    );
+
+  // Apply goes straight to the form when a source gives one, and says where.
   const actions = add(el, "div", "", "actions");
-  external(actions, "Organizer ↗", e.url).className = "cta";
-  const download = add(actions, "a", "Add dates ↓", "control");
-  download.href = ics([e.id]);
-  download.download = "";
+  const form = web(e.applyUrl);
+  const away = form && host(form) !== host(e.url);
+  const canApply = form && !isPast(e) && !["closed", "upcoming"].includes(state);
+  const site = web(e.url);
+  if (canApply)
+    external(actions, "Apply" + (away ? " on " + host(form) : "") + " ↗", form)
+      .className = "cta";
+  else if (site) external(actions, "Event site ↗", site).className = "cta";
+  const links = add(actions, "span", "", "links");
+  if (canApply && site && site !== form) external(links, "Event site ↗", site);
+  const calendar = add(links, "a", "Add to calendar ↓");
+  calendar.href = ics([e.id]);
+  calendar.download = "";
   if (exportable(e)) {
-    const cutoffs = add(actions, "a", "Add deadlines ↓", "control");
-    cutoffs.href = cutoffIcs([e.id]);
-    cutoffs.download = "";
+    const deadlines = add(links, "a", "Add deadlines ↓");
+    deadlines.href = cutoffIcs([e.id]);
+    deadlines.download = "";
   }
   if (saved.has(e.id)) {
     const row = add(el, "div", "", "marks");
@@ -303,9 +488,9 @@ function detail(el, e) {
     row.setAttribute("aria-label", "My application");
     for (const [value, label] of [
       ["applied", "I applied"],
-      ["skipped", "Skip hackathon"],
+      ["skipped", "Skip"],
     ]) {
-      const btn = add(row, "button", label, "control");
+      const btn = add(row, "button", label);
       btn.dataset.mark = value;
       btn.setAttribute("aria-pressed", marks[e.id] === value);
       btn.onclick = () => {
@@ -316,28 +501,19 @@ function detail(el, e) {
       };
     }
   }
-  windowsList(el, e);
-  const dl = add(el, "dl");
-  function field(label, text) {
-    add(dl, "dt", label);
-    return add(dl, "dd", text);
-  }
-  field("Location", [e.venue, e.city, e.region].filter(Boolean).join(", "));
-  field("Eligibility", e.eligibility || "Check the organizer’s requirements.");
-  const other = items.filter((x) => saved.has(x.id) && marks[x.id] !== "skipped" && overlap(x, e));
-  if (other.length)
-    field("Same weekend", other.map((x) => x.title).join(", ") + " (saved)");
-  const prior = feed.rows.find((r) => matchedEvent(r)?.id === e.id);
-  if (prior)
-    external(
-      field("Same site in source sheet", ""),
-      prior.label + " ↗",
-      feed.source + "&range=A" + prior.line + ":C" + prior.line,
+  for (const c of cutoffs) {
+    const line = add(el, "p", "", "fine");
+    if (cutoffs.length > 1) line.append(c.label + ": ");
+    if (c.note) line.append(c.note + " ");
+    external(line, host(c.source) + " ↗", c.source);
+    line.append(
+      " · Checked " + c.checked + (stale(c.checked) ? " · Recheck" : ""),
     );
+  }
   add(
     el,
-    "p",
-    new URL(e.url).hostname +
+    "span",
+    host(e.url) +
       " · Checked " +
       e.checked +
       (stale(e.checked) ? " · Recheck dates" : "") +
@@ -364,53 +540,61 @@ function select(e) {
   }
 }
 
+// Weeks run from the current one. A long event counts for its first two weeks,
+// so a season-long online hackathon does not fill the strip.
 function drawWeeks(filtered) {
-  const allWeeks = [
-    ...new Set(
-      filtered.flatMap((e) => {
-        const keys = [];
-        for (let m = monday(e.start); m <= e.end; m = plus(m, 7)) keys.push(m);
-        return keys;
-      }),
-    ),
-  ].sort();
+  const floor = $("past").checked ? "" : monday(iso(clock));
+  const keys = new Set();
+  for (const e of filtered) {
+    let m = monday(e.start);
+    if (m < floor) m = floor;
+    for (const last = plus(m, 7); m <= e.end && m <= last; m = plus(m, 7))
+      keys.add(m);
+  }
+  const allWeeks = [...keys].sort();
   if (!allWeeks.includes(week)) week = "";
-  const scroll = $("weeks").scrollLeft;
-  $("weeks").replaceChildren();
+  const strip = $("weeks"),
+    scroll = strip.scrollLeft,
+    seen = new Set();
+  strip.replaceChildren();
   for (const m of ["", ...allWeeks]) {
-    const total = m
-      ? filtered.filter((e) => e.start <= plus(m, 6) && e.end >= m).length
-      : filtered.length;
-    const button = add($("weeks"), "button");
+    const end = m && plus(m, 6);
+    const inside = m
+      ? filtered.filter((e) => e.start <= end && e.end >= m)
+      : filtered;
+    const button = add(strip, "button");
     add(
       button,
       "span",
       m
         ? date(m) +
             "–" +
-            (m.slice(0, 7) === plus(m, 6).slice(0, 7)
-              ? Number(plus(m, 6).slice(-2))
-              : date(plus(m, 6)))
-        : "Any week",
+            (m.slice(0, 7) === end.slice(0, 7)
+              ? Number(end.slice(-2))
+              : date(end))
+        : "All weeks",
     );
-    if (m && new Set(allWeeks.map((v) => v.slice(0, 4))).size > 1)
-      add(button, "small", " " + m.slice(0, 4));
-    if (m && total > 1) add(button, "small", " ×" + total);
-    button.setAttribute(
-      "aria-label",
-      button.firstChild.textContent + ", " + count(total),
-    );
+    // Name the year where it turns, not on every week.
+    const year = m.slice(0, 4);
+    if (m && allWeeks[0].slice(0, 4) !== year && !seen.has(year))
+      add(button, "small", " " + year);
+    seen.add(year);
+    // The dot marks a busy week in Saved, and a week with a save in Explore.
+    const kept = inside.filter((e) => saved.has(e.id)).length;
+    if (m && kept > (view ? 1 : 0)) add(button, "b");
+    button.title = count(inside.length) + (kept && !view ? ", " + kept + " saved" : "");
+    button.setAttribute("aria-label", button.textContent + ", " + button.title);
     button.setAttribute("aria-pressed", m === week);
     button.onclick = () => {
       week = m;
-      render();
-      $("weeks").querySelector("[aria-pressed=true]").focus();
+      refilter();
+      strip.querySelector("[aria-pressed=true]").focus();
     };
   }
-  $("weeks").scrollLeft = scroll;
+  strip.scrollLeft = scroll;
 }
 
-function drawRow(e, firstYear) {
+function drawRow(e) {
   const row = add(
     $("list"),
     "div",
@@ -423,40 +607,51 @@ function drawRow(e, firstYear) {
     "aria-expanded",
     String(chosen === e.id && !compact.matches),
   );
+  const year = e.start.slice(0, 4);
   const dt = add(pick, "span", "", "date");
   add(
     dt,
     "small",
     date(e.start, { month: "short" }) +
-      (e.start.slice(0, 4) !== firstYear ? " " + e.start.slice(0, 4) : ""),
+      (year !== shown[0].start.slice(0, 4) ? " " + year : ""),
   );
+  const crosses = e.start.slice(0, 7) !== e.end.slice(0, 7);
   add(
     dt,
     "span",
     Number(e.start.slice(-2)) +
       (e.start === e.end
         ? ""
-        : "–" +
-          (e.start.slice(0, 7) === e.end.slice(0, 7)
-            ? Number(e.end.slice(-2))
-            : date(e.end))),
+        : (crosses ? " – " : "–") +
+          (crosses
+            ? date(e.end).replace(" ", "\u00a0")
+            : Number(e.end.slice(-2)))),
+    crosses ? "long" : "",
   );
-  const mid = add(pick, "span", "", "name");
+  print(add(pick, "span", "", "thumbnail"), e, true);
+  const where = place(e);
+  const mid = add(pick, "span", "", "title");
   add(mid, "strong", e.title);
-  add(
-    mid,
-    "span",
-    [e.city, e.mode === "In person" ? "" : e.mode, e.topic]
-      .filter(Boolean)
-      .join(" · "),
-    "sub",
-  );
-  add(mid, "span", "", "planNote");
-  const apply = add(pick, "span", "", "apply");
-  summary(apply, e);
+  const sub = add(mid, "span", "", "sub");
+  const abroad = e.country && !["CA", "US"].includes(e.country);
+  add(sub, "span", (abroad ? where : e.city) + " · ", "phoneCity");
+  add(sub, "span", "", "topic");
+  const side = add(pick, "span", "", "where");
+  add(side, "span", where, "city");
+  const line = brief(e);
   if (saved.has(e.id) && marks[e.id])
-    add(apply, "span", marks[e.id] === "applied" ? "Applied" : "Skipped", "gap");
+    add(
+      side,
+      "span",
+      marks[e.id] === "applied" ? "✓ Applied" : "Skipped",
+      "apply" + (marks[e.id] === "applied" ? " yes" : ""),
+    );
+  else if (line) add(side, "span", line[0], "apply " + line[1]);
+  else if (e.provider) add(side, "span", e.provider, "via");
+  annotate(row, e);
   pick.onkeydown = (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "ArrowDown" && !row.nextElementSibling) more();
     const byKey = {
       ArrowDown: row.nextElementSibling,
       ArrowUp: row.previousElementSibling,
@@ -464,7 +659,7 @@ function drawRow(e, firstYear) {
       End: $("list").lastElementChild,
     };
     const target = byKey[event.key]?.querySelector?.(".pick");
-    if (!target || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!target) return;
     event.preventDefault();
     target.focus();
     if (!compact.matches) target.click();
@@ -472,40 +667,151 @@ function drawRow(e, firstYear) {
   pick.onclick = () => select(e);
   star(row, e);
 }
+// The line under a title: the plan in Saved, otherwise a match or the topic.
+function annotate(row, e) {
+  const line = row.querySelector(".topic");
+  const note = view && planNotes.get(e.id);
+  row.classList.toggle("excluded", !!note?.excluded);
+  let text = note?.text,
+    good = !!note?.fits,
+    bad = false;
+  if (!note && $("sort").value === "match") {
+    const { list, blocked, matched } = reasonsFor(e);
+    good = matched && !blocked && list.length > 0;
+    bad = !!blocked;
+    if (good || bad) text = (good ? "✓ " : "") + list[0];
+  }
+  const plain = [
+    isOn(e) ? "On now" : "",
+    e.topic,
+    e.mode === "In person" || e.mode === place(e) ? "" : e.mode,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  line.classList.toggle("yes", good);
+  line.classList.toggle("clash", bad);
+  line.textContent = text || plain;
+}
+// Large catalogs fill in as you scroll, then on request so the footer stays
+// reachable.
+function fill() {
+  for (const e of shown.slice($("list").querySelectorAll(".row").length, limit))
+    drawRow(e);
+  const left = shown.length - Math.min(limit, shown.length);
+  $("more").hidden = !left;
+  $("moreCount").textContent =
+    "Showing " + (shown.length - left) + " of " + shown.length;
+  drawTally();
+}
+function more() {
+  if (limit >= shown.length) return;
+  limit += PAGE;
+  fill();
+}
+function drawTally() {
+  const years = [...new Set(shown.map((e) => e.start.slice(0, 4)))].sort();
+  $("dates").textContent = view
+    ? shown.length
+      ? "Planning " + count(shown.filter((e) => marks[e.id] !== "skipped").length)
+      : ""
+    : limit < shown.length
+      ? limit + " of " + shown.length + " shown"
+      : years.join(" / ");
+}
+
+// Filter menus list only what the current view holds, with counts.
+let menuKey = "";
+function fillMenus() {
+  const key = [
+    view && [...saved].join(),
+    $("past").checked,
+    $("country").value,
+    loadedAt,
+  ].join("|");
+  if (key === menuKey) return;
+  menuKey = key;
+  const base = items.filter(
+    (e) => (!view || saved.has(e.id)) && ($("past").checked || !isPast(e)),
+  );
+  function menu(id, source, values, label = (v) => v, counted = true) {
+    const select = $(id),
+      value = select.value,
+      tally = new Map();
+    for (const e of source)
+      for (const v of values(e)) tally.set(v, (tally.get(v) || 0) + 1);
+    select.length = 1;
+    for (const [name, v, n] of [...tally]
+      .map(([v, n]) => [label(v), v, n])
+      .sort((a, b) => a[0].localeCompare(b[0])))
+      select.append(new Option(counted ? name + " (" + n + ")" : name, v));
+    select.value = value;
+    if (select.selectedIndex < 0) select.selectedIndex = 0;
+    select.hidden = !tally.size;
+  }
+  const country = (e) => e.country || (e.city === "Online" ? "*" : "");
+  menu(
+    "country",
+    base,
+    (e) => [country(e)].filter(Boolean),
+    (v) => (v === "*" ? "Online, no country" : countryName(v)),
+  );
+  const chosenCountry = $("country").value;
+  menu(
+    "region",
+    base.filter((e) => !chosenCountry || country(e) === chosenCountry),
+    (e) => [e.city],
+    undefined,
+    false,
+  );
+  menu("topic", base, topics);
+  menu("mode", base, (e) => [e.mode], undefined, false);
+  menu("provider", base, (e) => [listedBy(e)]);
+}
 
 const shortlisted = () =>
   items.filter((e) => saved.has(e.id) && ($("past").checked || !isPast(e)));
 
+const refilter = () => {
+  limit = PAGE;
+  render();
+};
 function render() {
   $("savedCount").textContent = items.filter((e) => saved.has(e.id)).length;
   if (tab === "archive" || tab === "projects") return;
   const shortlist = shortlisted();
-  $("headline").textContent = view ? "Saved" : "Hackathons";
+  $("headline").textContent = view ? "Saved weekends" : "Hackathons";
   const clash = [];
-  shortlist.forEach((a, i) => {
-    for (const b of shortlist.slice(i + 1))
-      if (marks[a.id] !== "skipped" && marks[b.id] !== "skipped" && overlap(a, b)) clash.push(a.title + " + " + b.title);
+  const going = shortlist.filter((e) => marks[e.id] !== "skipped");
+  going.forEach((a, i) => {
+    for (const b of going.slice(i + 1))
+      if (overlap(a, b)) clash.push(a.title + " + " + b.title);
   });
   $("notice").textContent = [
     storageWarning,
     clash.length && !view
-      ? "Saved weekends clash: " +
-        clash.slice(0, 2).join(", ") +
+      ? "Saved weekends clash · " +
+        clash.slice(0, 2).join(" / ") +
         (clash.length > 2 ? " and " + (clash.length - 2) + " more" : "")
       : "",
   ]
     .filter(Boolean)
     .join(" ");
+  fillMenus();
   const terms = fold($("search").value.trim()).split(/\s+/);
+  const pickedCountry = $("country").value;
   const matched = items.filter(
     (e) =>
       (!view || saved.has(e.id)) &&
       ($("past").checked || !isPast(e)) &&
+      (!pickedCountry ||
+        (pickedCountry === "*"
+          ? !e.country && e.city === "Online"
+          : e.country === pickedCountry)) &&
       (!$("region").value || e.city === $("region").value) &&
       (!$("mode").value || e.mode === $("mode").value) &&
-      terms.every((term) =>
-        fold([e.title, e.topic, e.city, e.region, e.venue, e.eligibility].join(" ")).includes(term)
-      ),
+      (!$("topic").value || topics(e).includes($("topic").value)) &&
+      (!$("provider").value || listedBy(e) === $("provider").value) &&
+      terms.every((term) => haystack(e).includes(term)),
   );
   for (const btn of $("application").children) {
     btn.dataset.count = btn.dataset.value
@@ -515,87 +821,168 @@ function render() {
   }
   const filtered = matched.filter((e) => !wanted || bucket(e) === wanted);
   drawWeeks(filtered);
-  const shown = filtered.filter(
+  shown = filtered.filter(
     (e) => !week || (e.start <= plus(week, 6) && e.end >= week),
   );
   const cutoff = (e) =>
-    (possible(applicationOf(e).state) && nextWindow(e)?.closesFrom) || (bucket(e) === "closed" ? "9999" : "9998");
-  if ($("sort").value === "cutoff")
-    shown.sort((a, b) => cutoff(a).localeCompare(cutoff(b)));
-  if ($("sort").value === "az")
-    shown.sort((a, b) => a.title.localeCompare(b.title));
-  if ($("sort").value === "checked")
-    shown.sort((a, b) => b.checked.localeCompare(a.checked));
-  $("result").textContent = view
-    ? "Weekend plan · " + count(shown.length)
-    : count(shown.length);
-  $("filtersBtn").classList.toggle(
-    "filtered",
-    $("past").checked || $("sort").value !== "cutoff",
-  );
-  const inView = (e) => shown.includes(e);
-  let selected = items.find((e) => e.id === chosen);
-  if (!selected || !inView(selected)) {
+    (possible(applicationOf(e).state) && nextWindow(e)?.closesFrom) ||
+    (bucket(e) === "closed" ? "9999" : isOn(e) ? "9998b" : "9998a");
+  const by = {
+    cutoff: (a, b) =>
+      cutoff(a).localeCompare(cutoff(b)) || a.start.localeCompare(b.start),
+    date: (a, b) => a.start.localeCompare(b.start),
+    az: (a, b) => a.title.localeCompare(b.title),
+    checked: (a, b) => b.checked.localeCompare(a.checked),
+  }[$("sort").value];
+  if (by) shown.sort(by);
+  else if (ranked()) shown = matcher.rank(shown, prefs);
+  $("result").textContent = count(shown.length) + (view ? " saved" : "");
+  $("forYou").hidden = view || !matcher;
+  if (view && !$("prefs").hidden) openPrefs(false);
+  const active =
+    ["country", "region", "mode", "topic", "provider"].filter(
+      (id) => $(id).value,
+    ).length +
+    !!wanted +
+    $("past").checked +
+    ($("sort").value !== defaultSort());
+  $("filtersBtn").classList.toggle("filtered", !!active);
+  $("filterCount").hidden = !active;
+  $("filterCount").textContent = active;
+  let selected = shown.find((e) => e.id === chosen);
+  if (!selected) {
     if ($("mobile").open) $("mobile").close();
     selected = shown[0];
     chosen = selected?.id;
   }
+  gallery.disconnect();
   $("list").replaceChildren();
-  document.querySelector(".columns").hidden = !shown.length;
   if (!shown.length) {
     const empty = add(
       $("list"),
       "p",
       view && !shortlist.length
-        ? "Nothing saved yet. Use the bookmark beside a hackathon."
-        : "No hackathons match. ",
+        ? "Choose the bookmark beside a hackathon to save it here. "
+        : "No matches. ",
       "empty",
     );
-    if (!view || shortlist.length) {
-      const clear = add(empty, "button", "Reset filters", "control");
-      clear.onclick = reset;
-    }
+    if (!view || shortlist.length)
+      add(empty, "button", "Reset filters", "link").onclick = reset;
   }
-  for (const e of shown) drawRow(e, shown[0].start.slice(0, 4));
+  fill();
   detail($("detail"), selected);
   $("detail").hidden = !selected;
   if ($("mobile").open) detail($("sheet"), selected);
-  const filteredPlan = view && shown.length !== shortlist.length;
-  if (filteredPlan) $("result").textContent = "Filtered plan · " + count(shown.length);
-  $("export").textContent = filteredPlan ? "All results ↓" : "All saved ↓";
-  $("export").hidden = !view || !shown.length;
+  $("export").textContent =
+    shown.length === shortlist.length ? "All saved ↓" : "All results ↓";
   $("export").href = ics(shown.map((e) => e.id));
-  drawPlan(shown.filter((e) => marks[e.id] !== "skipped"));
+  drawPlan(shown);
+}
+const hay = new WeakMap();
+function haystack(e) {
+  if (!hay.has(e))
+    hay.set(
+      e,
+      fold(
+        [
+          e.title,
+          e.topic,
+          e.mode,
+          e.city,
+          e.region,
+          e.country && countryName(e.country),
+          e.venue,
+          e.eligibility,
+          e.provider,
+        ]
+          .filter(Boolean)
+          .join(" "),
+      ),
+    );
+  return hay.get(e);
 }
 function reset() {
-  $("search").value = "";
-  $("region").value = "";
-  $("mode").value = "";
-  $("sort").value = "cutoff";
+  for (const id of ["search", "country", "region", "mode", "topic", "provider"])
+    $(id).value = "";
+  $("sort").value = defaultSort();
   $("past").checked = false;
   wanted = "";
   week = "";
   chosen = null;
-  render();
+  refilter();
 }
-let feed = { rows: [] },
-  tab = "browse",
-  planVersion = 0,
-  searchVersion = 0,
-  page = 0,
-  timer;
-const matchedEvent = (r) =>
-  items.find(
-    (e) => r.host && new URL(e.url).hostname.replace(/^www\./, "") === r.host,
-  );
-const external = (parent, label, url) => {
-  const a = add(parent, "a", label);
-  a.href = url;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  return a;
-};
-function drawSources() {
+
+async function drawSources() {
+  drawProviders({});
+  drawSheet();
+  try {
+    drawProviders((await json("/catalog-health")).sources || {});
+  } catch {
+    // The list above already works from the loaded catalog.
+  }
+}
+function drawProviders(health) {
+  const groups = Map.groupBy
+    ? Map.groupBy(items, listedBy)
+    : items.reduce(
+        (m, e) => m.set(listedBy(e), [...(m.get(listedBy(e)) || []), e]),
+        new Map(),
+      );
+  const flat = (s) => fold(s).replace(/[^a-z0-9]/g, "");
+  const reports = new Map(Object.entries(health).map(([k, v]) => [flat(k), v]));
+  $("providerCount").textContent =
+    count(items.length) +
+    " from " +
+    groups.size +
+    (groups.size === 1 ? " source" : " sources");
+  $("catalogDate").textContent =
+    "Checked " + (items.map((e) => e.checked).sort().at(-1) || "never");
+  $("providers").replaceChildren();
+  function line(name, list, report) {
+    const row = add($("providers"), "div", "", "providerRow");
+    // Organizer listings span many sites, so only a shared one gets a link.
+    const origins = new Set(list.map((e) => web(e.source) && new URL(e.source).origin));
+    const [origin] = origins;
+    if (origin && origins.size === 1) external(row, name + " ↗", origin);
+    else add(row, "span", name);
+    const live = list.filter((e) => !isPast(e)).length;
+    if (live) {
+      const btn = add(row, "button", count(live) + " →");
+      btn.onclick = () => {
+        navigate("browse");
+        $("provider").value = name;
+        refilter();
+        window.scrollTo(0, 0);
+      };
+    } else add(row, "span", "None upcoming");
+    const read =
+      report?.fetched ||
+      report?.checked ||
+      list.map((e) => e.checked).sort().at(-1);
+    const note = add(
+      row,
+      "small",
+      read ? "Read " + String(read).slice(0, 10) : "Not read yet",
+    );
+    if (report?.error) {
+      note.textContent += " · Last refresh failed";
+      note.title = String(report.error);
+      note.classList.add("clash");
+    }
+  }
+  for (const [name, list] of [...groups].sort(
+    (a, b) => b[1].length - a[1].length,
+  )) {
+    line(name, list, reports.get(flat(name)));
+    reports.delete(flat(name));
+  }
+  // A source that never delivered still says so.
+  for (const [name, report] of Object.entries(health))
+    if (reports.has(flat(name)) && report?.error) line(name, [], report);
+}
+function drawSheet() {
+  $("sheetArchive").hidden = !feed.rows.length;
+  if (!feed.rows.length) return;
   const q = fold($("lookup").value.trim());
   const rows = feed.rows.filter(
     (r) =>
@@ -609,9 +996,8 @@ function drawSources() {
   $("fetchDate").textContent = feed.fetched
     ? "Read " + feed.fetched.slice(0, 10)
     : "";
-  $("byline").textContent = feed.fetched
-    ? "Nathan Yan and Adam Issa’s public sheet. Only dates checked with organizers appear in Explore."
-    : "No sheet loaded. Run python3 app.py sync in the app folder, then reload.";
+  $("byline").textContent =
+    "Nathan Yan and Adam Issa’s public sheet. Only dates checked with organizers appear in Explore.";
   $("history").replaceChildren();
   for (const r of rows) {
     const line = add($("history"), "div", "", "archiveRow");
@@ -621,14 +1007,14 @@ function drawSources() {
       feed.source + "&range=A" + r.line + ":C" + r.line,
     );
     add(line, "span", r.label);
-    const e = matchedEvent(r);
+    const e = r.host && itemByHost.get(r.host);
     if (e) {
       const btn = add(line, "button", e.title + " →");
       btn.onclick = () => {
         navigate("browse");
         $("search").value = e.title;
         $("past").checked = true;
-        render();
+        refilter();
         window.scrollTo(0, 0);
       };
     } else add(line, "small", r.host || "");
@@ -696,6 +1082,12 @@ async function searchProjects() {
       $("matches").textContent = "Project search unavailable. Reload to retry.";
   }
 }
+function slideTab() {
+  const active = $(tab),
+    bar = active.parentElement.querySelector("i");
+  bar.style.width = active.offsetWidth + "px";
+  bar.style.transform = "translateX(" + active.offsetLeft + "px)";
+}
 function navigate(to) {
   tab = to;
   for (const btn of document.querySelectorAll("nav button"))
@@ -713,33 +1105,36 @@ function navigate(to) {
   } else if (tab === "archive") drawSources();
   else {
     view = tab === "saved";
-    setItems(items);
     reset();
   }
+  slideTab();
 }
 
 function drawApply(shortlist, plan) {
   const list = $("apply");
   list.replaceChildren();
-  const byId = new Map(shortlist.map((e) => [e.id, e]));
+  const local = new Map(shortlist.map((e) => [e.id, e]));
   const queue = (plan.applyOrder || []).filter(
-    (id) => byId.has(id) && !marks[id],
+    (id) => local.has(id) && !marks[id],
   );
   for (const id of queue) {
-    const e = byId.get(id),
+    const e = local.get(id),
       a = plan.applications?.[id] || applicationOf(e);
     const item = add(list, "li");
     const pick = add(item, "button", "", "applyPick");
     add(pick, "strong", e.title);
-    summary(pick, e, a);
+    const line = status(pick, nextWindow(e, a), a.state);
+    line.classList.add("act");
     pick.onclick = () => select(e);
     const actions = add(item, "span", "", "applyActions");
-    external(actions, "Site ↗", e.url).className = "control";
+    const form = a.state !== "upcoming" && web(e.applyUrl);
+    external(actions, form ? "Apply ↗" : "Site ↗", form || e.url).className =
+      "quiet";
     for (const [value, label] of [
       ["applied", "Applied"],
       ["skipped", "Skip"],
     ]) {
-      const btn = add(actions, "button", label, "control");
+      const btn = add(actions, "button", label, "quiet");
       btn.setAttribute("aria-label", label + ": " + e.title);
       btn.onclick = () => {
         applyFocus = queue.indexOf(id);
@@ -747,16 +1142,7 @@ function drawApply(shortlist, plan) {
       };
     }
   }
-  if (!queue.length) {
-    const marked = shortlist.filter((e) => marks[e.id]).length;
-    add(
-      list,
-      "li",
-      "No upcoming cutoffs left to act on." +
-        (marked ? " " + marked + " marked applied or skipped." : ""),
-      "empty",
-    );
-  }
+  $("applySection").hidden = !queue.length;
   if (applyFocus >= 0) {
     const buttons = list.querySelectorAll(".applyPick");
     (buttons[Math.min(applyFocus, buttons.length - 1)] || $("saved")).focus({
@@ -766,64 +1152,81 @@ function drawApply(shortlist, plan) {
   }
 }
 
-async function drawPlan(shortlist) {
+function drawNotes(notes) {
+  planNotes = new Map(notes);
+  for (const row of document.querySelectorAll("#list .row"))
+    annotate(row, byId.get(row.dataset.id));
+}
+async function drawPlan(results) {
   const version = ++planVersion;
-  const active = view && shortlist.length > 0;
-  if (view) {
-    for (const row of document.querySelectorAll("#list .row"))
-      if (marks[row.dataset.id] === "skipped")
-        row.querySelector(".planNote").textContent = "Outside your plan";
+  $("planning").hidden = !view || !results.length;
+  if ($("planning").hidden) {
+    $("applySection").hidden = true;
+    $("planExport").hidden = true;
+    return;
   }
-  $("planning").hidden = !active;
-  $("applySection").hidden = !active;
-  $("planExport").hidden = true;
-  const pending = shortlist.filter((e) => !marks[e.id] && exportable(e));
-  $("cutoffExport").hidden = !active || !pending.length;
-  if (!active) return;
-  $("cutoffExport").href = cutoffIcs(pending.map((e) => e.id));
+  const plannable = results.filter((e) => marks[e.id] !== "skipped");
+  const skipped = results
+    .filter((e) => marks[e.id] === "skipped")
+    .map((e) => [e.id, { text: "Outside your plan" }]);
   const pin = $("pin");
   pin.replaceChildren(new Option("No preference", ""));
-  for (const e of shortlist) pin.append(new Option(e.title, e.id));
-  pin.value = shortlist.some((e) => e.id === priority) ? priority : "";
-  const params = query(shortlist.map((e) => e.id));
+  for (const e of plannable) pin.append(new Option(e.title, e.id));
+  pin.value = plannable.some((e) => e.id === priority) ? priority : "";
+  const pending = plannable.filter((e) => !marks[e.id] && exportable(e));
+  $("cutoffExport").hidden = !pending.length;
+  if (pending.length)
+    $("cutoffExport").href = cutoffIcs(pending.map((e) => e.id));
+  if (!plannable.length) {
+    $("planExport").hidden = true;
+    $("export").hidden = false;
+    drawNotes(skipped);
+    drawApply([], {});
+    return;
+  }
+  const params = query(plannable.map((e) => e.id));
   params.set("hours", $("gap").value);
   params.set("pin", pin.value);
   try {
-    const res = await fetch("/plan?" + params);
-    if (!res.ok) throw Error();
-    const plan = await res.json();
+    const plan = await json("/plan?" + params);
     if (version !== planVersion) return;
     const link = $("planExport");
     link.hidden = false;
     link.href = ics(plan.keep);
     link.textContent = "Export " + count(plan.keep.length) + " ↓";
-    $("export").hidden = plan.keep.length === document.querySelectorAll("#list .row").length;
-    for (const row of document.querySelectorAll("#list .row")) {
-      const reasons = plan.excluded[row.dataset.id];
-      const note = row.querySelector(".planNote");
-      row.classList.toggle("excluded", !!reasons);
-      note.textContent = reasons
-        ? reasons
+    $("export").hidden = plan.keep.length === results.length;
+    drawNotes([
+      ...skipped,
+      ...plan.keep.map((id) => [id, { text: "✓ In plan", fits: true }]),
+      ...Object.entries(plan.excluded).map(([id, reasons]) => [
+        id,
+        {
+          excluded: true,
+          text: reasons
             .map(
               (r) =>
-                (r.reason === "dates" ? "Same weekend as " : "Too close to ") +
-                items.find((e) => e.id === r.id).title,
+                (r.reason === "dates" ? "Overlaps " : "Too close to ") +
+                byId.get(r.id).title,
             )
-            .join(" · ")
-        : plan.keep.includes(row.dataset.id)
-          ? "✓ Fits your plan"
-          : "";
-    }
-    drawApply(shortlist, plan);
+            .join(" · "),
+        },
+      ]),
+    ]);
+    drawApply(plannable, plan);
   } catch {
     if (version !== planVersion) return;
+    drawNotes(skipped);
+    $("planExport").hidden = true;
+    $("export").hidden = false;
+    $("applySection").hidden = false;
+    $("cutoffExport").hidden = true;
     $("apply").replaceChildren();
     const error = add($("apply"), "li", "Couldn’t load your plan. ", "empty");
-    const retry = add(error, "button", "Try again", "control");
+    const retry = add(error, "button", "Try again", "link");
     retry.id = "retryPlan";
     retry.onclick = () => {
       render();
-      $("applyTitle").focus();
+      $("saved").focus({ preventScroll: true });
     };
     $("notice").textContent =
       "Schedule unavailable. All saved hackathons can still be exported.";
@@ -832,18 +1235,12 @@ async function drawPlan(shortlist) {
 
 function setItems(data) {
   items = data;
-  for (const [id, key] of [
-    ["region", "city"],
-    ["mode", "mode"],
-  ]) {
-    const select = $(id),
-      value = select.value;
-    select.length = 1;
-    for (const v of [...new Set(items.filter((e) => !view || saved.has(e.id)).map((e) => e[key]))].sort())
-      select.append(new Option(v, v));
-    select.value = value;
-    if (select.selectedIndex < 0) select.selectedIndex = 0;
-  }
+  loadedAt = Date.now();
+  clock = Date.parse(items[0]?.application?.asOf) || loadedAt;
+  byId = new Map(items.map((e) => [e.id, e]));
+  itemByHost = new Map();
+  for (const e of items)
+    if (!itemByHost.has(host(e.url))) itemByHost.set(host(e.url), e);
 }
 async function json(path) {
   const r = await fetch(path);
@@ -852,14 +1249,21 @@ async function json(path) {
 }
 // The server clock moves on while a tab sits in the background.
 async function refresh() {
-  if (document.visibilityState !== "visible" || !items.length) return;
+  if (
+    document.visibilityState !== "visible" ||
+    !items.length ||
+    Date.now() - loadedAt < 60000
+  )
+    return;
   try {
     const data = await json("/events");
     const facts = (v) =>
       JSON.stringify(v, (k, x) => (k === "asOf" ? undefined : x));
     const changed = facts(data) !== facts(items);
     setItems(data);
-    if (changed) render();
+    if (!changed) return;
+    readStorage();
+    render();
   } catch {
     $("notice").textContent = "Could not refresh. Showing the last loaded list.";
   }
@@ -895,21 +1299,64 @@ for (const id of ["prev", "next"])
     window.scrollTo(0, 0);
   };
 $("lookup").oninput = drawSources;
-$("partial").onchange = drawSources;
+$("lookup").oninput = drawSheet;
+$("partial").onchange = drawSheet;
+$("forYou").onclick = () => openPrefs($("prefs").hidden);
+$("prefs").onsubmit = (event) => {
+  event.preventDefault();
+  applyPrefs(
+    Object.fromEntries(
+      Object.entries(prefFields).map(([id, key]) => [key, $(id).value.trim()]),
+    ),
+  );
+};
+$("prefClear").onclick = () =>
+  applyPrefs(
+    Object.fromEntries(Object.values(prefFields).map((key) => [key, ""])),
+  );
+// An end date before the start would match nothing.
+$("prefFrom").onchange = () => ($("prefUntil").min = $("prefFrom").value);
+$("moreBtn").onclick = () => {
+  const next = $("list").children.length;
+  more();
+  $("list").children[next]?.querySelector(".pick").focus();
+};
+new IntersectionObserver(
+  ([entry]) => {
+    if (entry.isIntersecting && limit < PAGE * 5) more();
+  },
+  { rootMargin: "500px 0px" },
+).observe($("more"));
+const tabs = new ResizeObserver(slideTab);
+for (const el of document.querySelectorAll("nav,nav button")) tabs.observe(el);
 
 Promise.all(["/events", "/features", "/archive"].map(json))
   .then(([data, features, archive]) => {
     $("projects").hidden = !features.search;
     feed = archive;
+    feedByHost = new Map(
+      feed.rows
+        .filter((r) => r.host)
+        .reverse()
+        .map((r) => [r.host, r]),
+    );
     setItems(data);
     readStorage();
-    $("search").oninput = render;
-    for (const name of ["region", "mode", "past", "sort"])
-      $(name).onchange = render;
+    $("search").oninput = refilter;
+    for (const name of [
+      "region",
+      "mode",
+      "topic",
+      "provider",
+      "past",
+      "sort",
+      "country",
+    ])
+      $(name).onchange = refilter;
     for (const btn of $("application").children)
       btn.onclick = () => {
         wanted = btn.dataset.value;
-        render();
+        refilter();
       };
     $("pin").onchange = () => {
       priority = $("pin").value;
@@ -921,6 +1368,9 @@ Promise.all(["/events", "/features", "/archive"].map(json))
       render();
     };
     $("clear").onclick = reset;
+    $("mobile").onclick = (ev) => {
+      if (ev.target === $("mobile")) $("mobile").close();
+    };
     $("mobile").onclose = () => {
       for (const b of document.querySelectorAll("#list .pick"))
         b.setAttribute(
@@ -950,7 +1400,7 @@ Promise.all(["/events", "/features", "/archive"].map(json))
     });
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("storage", (ev) => {
-      if ([savedKey, planKey, markKey, null].includes(ev.key)) {
+      if (ev.key === null || ev.key.startsWith("haktwo.")) {
         readStorage();
         render();
       }
