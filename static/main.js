@@ -117,9 +117,29 @@ const prefFields = {
   prefCity: "city",
   prefMode: "mode",
   prefInterests: "interests",
+  prefLevel: "level",
+  prefTravel: "travel",
   prefFrom: "availableFrom",
   prefUntil: "availableUntil",
 };
+const LEVELS = {
+  beginner: "Beginner",
+  intermediate: "Intermediate",
+  advanced: "Advanced",
+};
+const ROI = { high: "High ROI", medium: "Medium ROI", low: "Low ROI" };
+const levelOf = (e) => (LEVELS[e.insight?.level] ? e.insight.level : "");
+let fits = new WeakMap();
+function fitOf(e) {
+  if (!ranked() || !matcher.fit) return { roi: "", reasons: [] };
+  if (!fits.has(e)) fits.set(e, matcher.fit(e, prefs));
+  return fits.get(e);
+}
+// Without interests or dates there is too little to weigh, so ask for them.
+const bare = () =>
+  ranked() &&
+  !!matcher.fit &&
+  !(prefs.interests || prefs.availableFrom || prefs.availableUntil);
 const ranked = () => !!matcher?.active(prefs);
 function readPrefs() {
   if (!matcher) return;
@@ -135,7 +155,10 @@ function showPrefs() {
     prefs.mode,
     prefs.interests,
     prefs.availableFrom || prefs.availableUntil ? "my dates" : "",
+    LEVELS[prefs.level],
   ].filter(Boolean);
+  if (!parts.length) parts.push("my travel range");
+  fits = new WeakMap();
   const text = ranked() ? "For you: " + parts.join(", ") : "For you";
   $("forYou").querySelector("span").textContent = text;
   $("forYou").title = ranked() ? text : "Rank by what suits you";
@@ -173,7 +196,7 @@ function applyPrefs(next) {
     storageWarning = "Changes are kept for this tab only.";
   showPrefs();
   $("sort").value = defaultSort();
-  if (opener.button === $("forYou")) chosen = null;
+  if (!opener.near) chosen = null;
   refilter();
 }
 // The list and panel redraw on save, so find the control again by its place.
@@ -181,7 +204,7 @@ function refocus() {
   const place = $("mobile").open ? $("sheet") : opener.near;
   const at = opener.button.isConnected
     ? opener.button
-    : place?.querySelector(".kitEdit");
+    : place?.querySelector(".kitEdit") || $("forYou");
   at?.focus({ preventScroll: true });
 }
 
@@ -565,8 +588,27 @@ function detail(el, e) {
   );
   if (other.length)
     field("Overlaps your saved dates", other.map((x) => x.title).join(", "));
-  const reasons = reasonsFor(e).list;
-  if (reasons.length) field("For you", reasons.join(" · "));
+  const insight = e.insight || {};
+  if (levelOf(e)) {
+    const cell = field("Level");
+    add(cell, "span", LEVELS[levelOf(e)], "tag");
+    if (insight.levelWhy) add(cell, "span", insight.levelWhy, "why");
+  }
+  const offers = [
+    { covered: "Travel covered", partial: "Some travel covered" }[
+      insight.travel
+    ],
+    insight.prizes,
+    insight.size && "About " + insight.size.toLocaleString("en-US") + " people",
+  ].filter(Boolean);
+  if (offers.length) field("Offers", offers.join(" · "));
+  const fit = fitOf(e);
+  const reasons = fit.roi ? fit.reasons : reasonsFor(e).list;
+  if (reasons.length) {
+    const cell = field("For you");
+    if (fit.roi) add(cell, "span", ROI[fit.roi], "tag " + fit.roi);
+    add(cell, "span", reasons.join(" · "), "why");
+  }
   if (directory(e) && !onDirectory(e)) {
     const cell = field("Listed by");
     if (web(e.source)) external(cell, directory(e) + " ↗", e.source);
@@ -633,7 +675,12 @@ function detail(el, e) {
   const pages = new Map(onDirectory(e) ? [] : [[host(e.url), e.url]]);
   for (const c of cutoffs)
     if (web(c.source)) pages.set(host(c.source), c.source);
-  const checked = [e.checked, ...cutoffs.map((c) => c.checked)].sort()[0];
+  if (web(insight.url)) pages.set(host(insight.url), insight.url);
+  const checked = [
+    e.checked,
+    ...cutoffs.map((c) => c.checked),
+    insight.checked || e.checked,
+  ].sort()[0];
   const stamp = add(el, "p", "", "stamp");
   for (const [name, url] of pages) {
     external(stamp, name + " ↗", url);
@@ -811,6 +858,7 @@ function drawRow({ e, group, hub }) {
   const sub = add(mid, "span", "", "sub");
   add(sub, "span", "", "phoneCity");
   add(sub, "span", "", "topic");
+  drawTags(mid, group ? group.list : [e]);
   const side = add(pick, "span", "", "where");
   add(side, "span", group ? spots(group) : place(e), "city");
   const line = brief(e);
@@ -859,6 +907,20 @@ function drawRow({ e, group, hub }) {
   annotate(row, e);
   pick.onclick = () => select(e);
   star(row, e);
+}
+// Level and ROI, each only when known. A folded set needs every hub to agree.
+function drawTags(parent, list) {
+  const same = (read) =>
+    list.every((e) => read(e) === read(list[0])) ? read(list[0]) : "";
+  const level = same(levelOf),
+    roi = same((e) => fitOf(e).roi);
+  if (!level && !roi) return;
+  const line = add(parent, "span", "", "tags");
+  if (level) add(line, "span", LEVELS[level], "tag");
+  if (roi) {
+    const tag = add(line, "span", ROI[roi], "tag " + roi);
+    add(tag, "span", " for you", "mine");
+  }
 }
 // Two hubs can share a city, so only call them cities when each has its own.
 const spots = ({ list, more }) =>
@@ -948,7 +1010,7 @@ function fillMenus() {
   const base = items.filter(
     (e) => (!view || saved.has(e.id)) && ($("past").checked || !isPast(e)),
   );
-  function menu(id, source, values, label = (v) => v, counted = true) {
+  function menu(id, source, values, label = (v) => v, counted = true, order) {
     const select = $(id),
       value = select.value,
       tally = new Map();
@@ -957,7 +1019,11 @@ function fillMenus() {
     select.length = 1;
     for (const [name, v, n] of [...tally]
       .map(([v, n]) => [label(v), v, n])
-      .sort((a, b) => a[0].localeCompare(b[0])))
+      .sort((a, b) =>
+        order
+          ? order.indexOf(a[1]) - order.indexOf(b[1])
+          : a[0].localeCompare(b[0]),
+      ))
       select.append(new Option(counted ? name + " (" + n + ")" : name, v));
     select.value = value;
     if (select.selectedIndex < 0) select.selectedIndex = 0;
@@ -980,6 +1046,15 @@ function fillMenus() {
   );
   menu("topic", base, topics, (v) => (v === "General" ? "No theme listed" : v));
   menu("mode", base, (e) => [e.mode], undefined, false);
+  menu(
+    "level",
+    base,
+    (e) => [levelOf(e)].filter(Boolean),
+    (v) => LEVELS[v],
+    true,
+    Object.keys(LEVELS),
+  );
+  $("roi").hidden = !matcher?.fit;
   menu("provider", base, (e) => [listedBy(e)]);
 }
 
@@ -1023,6 +1098,7 @@ function render() {
   fillMenus();
   const terms = fold($("search").value.trim()).split(/\s+/);
   const pickedCountry = $("country").value;
+  const roi = ranked() && $("roi").value;
   const matched = items.filter(
     (e) =>
       (!view || saved.has(e.id)) &&
@@ -1034,6 +1110,8 @@ function render() {
       (!$("region").value || e.city === $("region").value) &&
       (!$("mode").value || e.mode === $("mode").value) &&
       (!$("topic").value || topics(e).includes($("topic").value)) &&
+      (!$("level").value || levelOf(e) === $("level").value) &&
+      (!roi || fitOf(e).roi === roi) &&
       (!$("provider").value || listedBy(e) === $("provider").value) &&
       terms.every((term) => haystack(e).includes(term)),
   );
@@ -1060,8 +1138,9 @@ function render() {
   else if (ranked()) shown = matcher.rank(shown, prefs);
   $("result").textContent = count(shown.length) + (view ? " saved" : "");
   $("forYou").hidden = view || !matcher;
+  drawHint();
   const active =
-    ["country", "region", "mode", "topic", "provider"].filter(
+    ["country", "region", "mode", "topic", "level", "roi", "provider"].filter(
       (id) => $(id).value,
     ).length +
     !!wanted +
@@ -1104,6 +1183,15 @@ function render() {
   $("export").href = ics(shown.map((e) => e.id));
   drawPlan(shown);
 }
+function drawHint() {
+  const hint = $("hint");
+  hint.hidden = view || !bare();
+  hint.replaceChildren();
+  if (hint.hidden) return;
+  const btn = add(hint, "button", "Add interests or free dates", "link");
+  btn.onclick = () => openProfile(btn, "prefInterests");
+  hint.append(" to rate ROI for you.");
+}
 const hay = new WeakMap();
 function haystack(e) {
   if (!hay.has(e))
@@ -1128,7 +1216,16 @@ function haystack(e) {
   return hay.get(e);
 }
 function reset() {
-  for (const id of ["search", "country", "region", "mode", "topic", "provider"])
+  for (const id of [
+    "search",
+    "country",
+    "region",
+    "mode",
+    "topic",
+    "level",
+    "roi",
+    "provider",
+  ])
     $(id).value = "";
   $("sort").value = defaultSort();
   $("past").checked = false;
@@ -1573,6 +1670,10 @@ $("kitClear").onclick = () => {
 };
 $("kitClear").onblur = () => armClear(false);
 $("profile").onclose = () => {
+  if ($("roi").value && !ranked()) {
+    $("roi").value = "";
+    refilter();
+  }
   $("forYou").setAttribute("aria-expanded", false);
   refocus();
 };
@@ -1609,6 +1710,12 @@ Promise.all(["/events", "/features", "/archive"].map(json))
       "country",
     ])
       $(name).onchange = refilter;
+    $("level").onchange = refilter;
+    // ROI is personal, so choosing one without a profile asks for it first.
+    $("roi").onchange = () => {
+      refilter();
+      if ($("roi").value && !ranked()) openProfile($("roi"), "prefInterests");
+    };
     for (const btn of $("application").children)
       btn.onclick = () => {
         wanted = btn.dataset.value;

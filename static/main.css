@@ -611,6 +611,38 @@ footer,
   margin-top: 4px;
   font-size: 13px;
 }
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-top: 7px;
+}
+.tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid #d3d2c8;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.tag.high {
+  color: var(--yes);
+  border-color: currentColor;
+}
+.tag.low {
+  color: var(--muted);
+  border-style: dashed;
+}
+.tag + .why {
+  margin-left: 8px;
+}
+#hint {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
 .phoneCity {
   display: none;
 }
@@ -931,6 +963,16 @@ footer {
     transition: none;
   }
 }
+@media (max-width: 1180px) {
+  /* Read aloud, but the button above already says who it is for. */
+  .tag .mine {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
 @media (max-width: 1180px) and (min-width: 1021px) {
   .pick {
     grid-template-columns: 70px 84px minmax(0, 1fr) 118px;
@@ -1224,5 +1266,13 @@ footer {
   }
   .date {
     font-size: 15px;
+  }
+  .tags {
+    margin-right: -6px;
+    gap: 4px;
+  }
+  .tag {
+    padding-inline: 4px;
+    font-size: 11px;
   }
 }

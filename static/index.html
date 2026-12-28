@@ -85,6 +85,20 @@
           <select id="mode" aria-label="Format">
             <option value="">All formats</option>
           </select>
+          <select id="level" aria-label="Level" hidden>
+            <option value="">All levels</option>
+          </select>
+          <select
+            id="roi"
+            aria-label="ROI for you"
+            title="What suits you, against distance, dates and level"
+            hidden
+          >
+            <option value="">Any ROI</option>
+            <option value="high">High ROI for you</option>
+            <option value="medium">Medium ROI for you</option>
+            <option value="low">Low ROI for you</option>
+          </select>
           <select id="provider" aria-label="Source">
             <option value="">All sources</option>
           </select>
@@ -141,6 +155,7 @@
               <h2 id="result" aria-live="polite">Loading hackathons…</h2>
               <small id="dates"></small>
             </div>
+            <p id="hint" hidden></p>
             <div id="list"></div>
             <div id="more" hidden>
               <small id="moreCount"></small
@@ -260,6 +275,24 @@
           >Interests
           <input id="prefInterests" maxlength="200" placeholder="AI, health" autocomplete="off"
         /></label>
+        <label
+          >Your level
+          <select id="prefLevel">
+            <option value="">Not set</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select></label
+        >
+        <label
+          >How far you’d go
+          <select id="prefTravel">
+            <option value="">Not set</option>
+            <option value="city">My city</option>
+            <option value="country">My country</option>
+            <option value="anywhere">Anywhere</option>
+          </select></label
+        >
         <label
           >Free from
           <input id="prefFrom" type="date"
