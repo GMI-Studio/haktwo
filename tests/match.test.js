@@ -364,6 +364,7 @@ test("who may enter decides the rating before anything else", () => {
   const at = (insight, more = {}, by = p) =>
     fit(
       {
+        eligibility: "Open to everyone",
         mode: "Online",
         city: "Online",
         ...more,
@@ -382,11 +383,22 @@ test("who may enter decides the rating before anything else", () => {
   // Not knowing whether you can enter rules out a high rating.
   for (const doubt of [
     at({ stage: "school" }, {}, { ...p, stage: "" }),
+    at({ stage: "university" }, {}, { ...p, stage: "" }),
+    at({}, { eligibility: "Age 18+ from anywhere" }, { ...p, stage: "school" }),
+    at({}, { eligibility: "" }, { ...p, stage: "school" }),
+    at({}, { eligibility: "Any student" }, { ...p, stage: "other" }),
     at({ group: "Women and non-binary students" }),
     at({}, { eligibility: "MLH listing tags: Women Only" }),
   ])
     assert.equal(doubt.roi, "medium");
+  assert.equal(at({}, { eligibility: "High school students" }).roi, "low");
+  assert.equal(at({}, { eligibility: "Ages 13 to 18" }).roi, "high");
   assert.equal(at({ countries: "IT", group: 5 }).roi, "high");
+  assert.deepEqual(
+    at({}, { mode: "In person", city: "Lahore", country: "PK" }, { level: "beginner" })
+      .reasons[0],
+    "Add your country to compare travel",
+  );
 });
 
 test("a hybrid event abroad is not rated as if it were local", () => {

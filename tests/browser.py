@@ -418,6 +418,7 @@ def journey(b, origin, width, height, record=False):
         expect(p.locator("#forYou")).to_have_attribute("aria-expanded", "true")
 
         p.locator("#prefCountry").select_option("CA")
+        p.locator("#prefStage").select_option("university")
         p.locator("#prefCity").fill("Toronto")
         p.locator("#prefMode").select_option("In person")
         p.locator("#prefInterests").fill("Hardware, AI")

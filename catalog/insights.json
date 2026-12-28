@@ -59,7 +59,8 @@
   "stage": "university",
   "countries": [
    "MX"
-  ]
+  ],
+  "group": "University students in the Tijuana area"
  },
  "organizer-almaden-hacks-2027": {
   "level": "beginner",
@@ -132,7 +133,8 @@
   "stage": "school",
   "countries": [
    "CA"
-  ]
+  ],
+  "group": "Quebec high school and CÉGEP students"
  },
  "organizer-checkpoint-1": {
   "level": "beginner",
@@ -180,7 +182,8 @@
   "prizes": "Over €2,000 cash plus €2,000 in gifts",
   "size": 60,
   "url": "https://hackathon.rezo-rm.fr/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "group": "Mostly CentraleSupélec students"
  },
  "organizer-cs-network-rennes-2027": {
   "level": "intermediate",
@@ -189,7 +192,8 @@
   "prizes": "Over €2,000 cash plus €2,000 in gifts",
   "size": 60,
   "url": "https://hackathon.rezo-rm.fr/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "group": "Mostly CentraleSupélec students"
  },
  "organizer-cs-network-saclay-2027": {
   "level": "intermediate",
@@ -198,7 +202,8 @@
   "prizes": "Over €2,000 cash plus €2,000 in gifts",
   "size": 60,
   "url": "https://hackathon.rezo-rm.fr/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "group": "Mostly CentraleSupélec students"
  },
  "organizer-cslabs-namur-2027": {
   "prizes": "Innovation, technique and public-vote prizes",
@@ -261,7 +266,8 @@
   "travel": "covered",
   "prizes": "Expected avg EUR 10,000 per winner; max 12,000",
   "url": "https://ict.eapcivilsociety.eu/en",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "group": "EaP citizens and EU developers or designers"
  },
  "organizer-eaq-quantum-bridge-2027": {
   "level": "beginner",
@@ -525,7 +531,8 @@
   "stage": "university",
   "countries": [
    "US"
-  ]
+  ],
+  "group": "Students at colleges in Georgia, US"
  },
  "organizer-hsil-accra-2027": {
   "travel": "none",
@@ -897,7 +904,8 @@
   "checked": "2026-12-28",
   "countries": [
    "JP"
-  ]
+  ],
+  "group": "Mainly students in and near Hyogo"
  },
  "organizer-leedshack-2027": {
   "level": "beginner",
@@ -947,7 +955,7 @@
  "organizer-marihacks-2027": {
   "url": "https://www.marihacks.com/",
   "checked": "2026-12-28",
-  "stage": "school"
+  "group": "High school, CEGEP or U0 students"
  },
  "organizer-nextgen-stem-2026": {
   "url": "https://www.nextgenstem.xyz/",
@@ -979,7 +987,8 @@
  "organizer-phantom-2027": {
   "travel": "partial",
   "url": "https://phantom.hackclub.com",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "group": "Teens only"
  },
  "organizer-polyhacks-2027": {
   "size": 200,
@@ -1032,7 +1041,8 @@
  "organizer-reunion-hackathon-2027": {
   "size": 100,
   "url": "https://www.reunion-hackathon.pl/",
-  "checked": "2026-12-28"
+  "checked": "2026-12-28",
+  "group": "Polish students and graduates abroad"
  },
  "organizer-rosehack-27": {
   "level": "beginner",
@@ -1084,7 +1094,8 @@
   "stage": "school",
   "countries": [
    "US"
-  ]
+  ],
+  "group": "North Carolina high school students"
  },
  "organizer-snu-learning-sciences-2027": {
   "prizes": "KRW 6,000,000 total",
@@ -1131,7 +1142,8 @@
    "SE",
    "NO",
    "FI"
-  ]
+  ],
+  "group": "Luleå, Nord and Lapland university students"
  },
  "organizer-techacks-5": {
   "prizes": "₹60K cash + partner prizes",

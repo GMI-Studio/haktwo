@@ -234,12 +234,14 @@
   // does not say, so the event can never be rated high.
   function entry(e, insight, p) {
     const listed = str(e.eligibility);
-    const stage = /high school students only/i.test(listed)
-      ? "school"
-      : insight.stage;
-    if (stage === "school" && p.stage !== "school")
+    const school =
+      insight.stage === "school" ||
+      /high school students only/i.test(listed) ||
+      (/^high school students\b/i.test(listed) &&
+        !/college|universit|c[eé]gep/i.test(listed));
+    if (school && p.stage !== "school")
       return [p.stage ? "no" : "ask", "High school students only"];
-    if (stage === "university" && p.stage && p.stage !== "university")
+    if (insight.stage === "university" && p.stage !== "university")
       return p.stage === "school"
         ? ["no", "University students only"]
         : ["ask", "For university students"];
@@ -251,9 +253,21 @@
         where ? "Only for people in " + where : "Only for some countries",
       ];
     }
+    if (p.stage === "school" && /\b18 ?(\+|or (older|over))/i.test(listed))
+      return ["ask", "Ages 18 and up"];
     const group =
       str(insight.group, 60) || (/women only/i.test(listed) && "Women only");
-    return group ? ["ask", group] : null;
+    if (group) return ["ask", group];
+    // Most events are for university students, so silence is not a yes.
+    if (!listed && ["school", "other"].includes(p.stage))
+      return ["ask", "Check who can enter"];
+    if (
+      p.stage === "other" &&
+      /student|school/i.test(listed) &&
+      !/anyone|everyone|open to all|professional|developer/i.test(listed)
+    )
+      return ["ask", "Mainly for students"];
+    return null;
   }
   function region(code) {
     try {
@@ -279,7 +293,7 @@
 
     const door = entry(e, insight, p);
     if (door?.[0] === "no") add(-1, door[1], true);
-    const doubt = door?.[0] === "ask" ? door[1] : "";
+    let doubt = door?.[0] === "ask" ? door[1] : "";
 
     if (judged.tier === 1) add(-1, judged.reasons[0], true);
     else if (judged.reasons.includes("Fits your dates"))
@@ -290,6 +304,8 @@
     const abroad = Boolean(p.country && country && country !== p.country);
     const local = !online && !abroad && sameCity(e.city, p.city);
     const away = !online && !local;
+    if (away && country && !p.country && !doubt)
+      doubt = "Add your country to compare travel";
     if (online) add(1, "Online, no travel");
     else if (local) add(1, "In " + str(e.city, 80));
     else if (e.mode === "In person") {
