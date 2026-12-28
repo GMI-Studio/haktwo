@@ -1,6 +1,7 @@
 "use strict";
 // Preference matching for "For you". Everything stays in this browser.
-// Scores only reflect what a listing says; they never judge eligibility.
+// Scores and ROI tags only reflect what a listing says. They never judge
+// eligibility, chance of acceptance or money value.
 (() => {
   const KEY = "haktwo.prefs.v1";
   const MODES = ["In person", "Online", "Hybrid"];
@@ -15,6 +16,11 @@
     hybrid: 8, // hybrid listing for an in-person or online preference
     dates: 20,
   };
+  const LEVELS = ["beginner", "intermediate", "advanced"];
+  const TRAVEL = ["city", "country", "anywhere"];
+  const ROI_ORDER = { high: 0, medium: 1, "": 2, low: 3 };
+  const LARGE = 200; // people
+  const SOON = 3; // days left to apply
   const ALIASES = {
     ai: ["artificial intelligence"],
     "artificial intelligence": ["ai"],
@@ -67,6 +73,8 @@
       interests: str(p.interests, 200),
       availableFrom: from,
       availableUntil: until,
+      level: LEVELS.includes(p.level) ? p.level : "",
+      travel: TRAVEL.includes(p.travel) ? p.travel : "",
     };
   }
 
@@ -98,7 +106,9 @@
         p.mode ||
         terms(p.interests).length ||
         p.availableFrom ||
-        p.availableUntil,
+        p.availableUntil ||
+        p.level ||
+        p.travel,
     );
   const active = (prefs) => isSet(clean(prefs));
 
@@ -217,6 +227,114 @@
     };
   }
 
+  // Each known fact is for you, against you, or a blocker (also against).
+  // Fewer than two facts: no rating. A blocker, or more against than for: low.
+  // Two or more for and none against: high. Anything else: medium.
+  // judged is judge()'s result: it already covers ended, closed and date clashes.
+  function assess(event, p, judged) {
+    const none = { roi: "", reasons: [] };
+    if (!isSet(p) || judged.tier >= 2) return none;
+    const e = event && typeof event === "object" ? event : {};
+    const facts = [];
+    const add = (side, reason, block = false) =>
+      facts.push({ side, reason, block });
+    const insight =
+      e.insight && typeof e.insight === "object" ? e.insight : {};
+
+    if (judged.tier === 1) add(-1, judged.reasons[0], true);
+    else if (judged.reasons.includes("Fits your dates"))
+      add(1, "Fits your dates");
+
+    const online = e.mode === "Online";
+    const country = str(e.country, 8).toUpperCase();
+    const abroad = Boolean(p.country && country && country !== p.country);
+    const local = !online && !abroad && sameCity(e.city, p.city);
+    const away = !online && !local;
+    if (online) add(1, "Online, no travel");
+    else if (local) add(1, "In " + str(e.city, 80));
+    else if (e.mode === "In person") {
+      const home = Boolean(p.country && country === p.country);
+      // Without a home to compare with, distance is unknown.
+      const beyond =
+        (p.travel === "city" && fold(p.city) && (country || !p.country)) ||
+        (p.travel === "country" && abroad);
+      if (beyond) add(-1, "Beyond your travel range", true);
+      else if (home) add(1, "In your country");
+    }
+    if (away && MODES.includes(e.mode)) {
+      if (insight.travel === "covered") add(1, "Travel covered");
+      else if (insight.travel === "partial") add(1, "Travel partly covered");
+      else if (insight.travel === "none")
+        add(-1, abroad ? "Far, travel not covered" : "Travel not covered");
+    }
+
+    const theirs = LEVELS.indexOf(insight.level);
+    const yours = LEVELS.indexOf(p.level);
+    if (theirs >= 0 && yours >= 0) {
+      const gap = theirs - yours;
+      if (gap > 0)
+        add(
+          -1,
+          theirs === 2 ? "Expects specialist skill" : "Expects experience",
+          gap === 2,
+        );
+      else if (theirs === 0 && yours === 0) add(1, "Beginner friendly");
+      // An event below your level counts neither way.
+      else if (gap === 0) add(1, "Matches your level");
+    }
+
+    const wanted = terms(p.interests);
+    if (wanted.length) {
+      const topic = fold(e.topic);
+      const hit = wanted.find(
+        ([term]) => mentions(topic, term) || mentions(fold(e.title), term),
+      );
+      if (hit) add(1, "Matches " + hit[1]);
+      else if (topic && topic !== "general") add(-1, "Not one of your topics");
+    }
+
+    if (str(insight.prizes, 60)) add(1, "Prizes listed");
+    if (
+      Number.isInteger(insight.size) &&
+      insight.size >= LARGE &&
+      insight.size <= 1e6
+    )
+      add(1, "Large event");
+
+    const a = e.application;
+    if ((a?.state === "open" || a?.state === "before") && a.next) {
+      const next = Array.isArray(e.cutoffs)
+        ? e.cutoffs.find((c) => c?.id === a.next)
+        : null;
+      const left = (Date.parse(next?.closesTo) - Date.parse(a.asOf)) / DAY;
+      if (left >= 0 && left <= SOON) {
+        const days = Math.max(1, Math.ceil(left));
+        add(-1, "Closes within " + days + (days === 1 ? " day" : " days"));
+      }
+    }
+
+    if (facts.length < 2) return none;
+    const total = (side) => facts.filter((f) => f.side === side).length;
+    const good = total(1);
+    const bad = total(-1);
+    const roi =
+      facts.some((f) => f.block) || bad > good
+        ? "low"
+        : good >= 2 && !bad
+          ? "high"
+          : "medium";
+    // Blockers first, then the side that decided it.
+    const lead = roi === "low" ? -1 : 1;
+    const order = (f) => (f.block ? 0 : f.side === lead ? 1 : 2);
+    facts.sort((x, y) => order(x) - order(y));
+    return { roi, reasons: facts.slice(0, 3).map((f) => f.reason) };
+  }
+
+  function fit(event, prefs) {
+    const p = clean(prefs);
+    return assess(event, p, judge(event, p));
+  }
+
   // reasons[0] is the one to show: any blocker first, then the strongest match.
   function score(event, prefs) {
     const p = clean(prefs);
@@ -232,10 +350,15 @@
     if (!isSet(p)) return list;
     const text = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
     return list
-      .map((event) => ({ event, ...judge(event, p) }))
+      .map((event) => {
+        const judged = judge(event, p);
+        const { roi } = assess(event, p, judged);
+        return { event, ...judged, roi: ROI_ORDER[roi] };
+      })
       .sort(
         (a, b) =>
           a.tier - b.tier ||
+          a.roi - b.roi ||
           b.score - a.score ||
           text(str(a.event?.start) || "9999", str(b.event?.start) || "9999") ||
           text(str(a.event?.id), str(b.event?.id)),
@@ -243,5 +366,5 @@
       .map((row) => row.event);
   }
 
-  window.HaktwoMatch = Object.freeze({ load, save, active, score, rank });
+  window.HaktwoMatch = Object.freeze({ load, save, active, score, rank, fit });
 })();

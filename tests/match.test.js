@@ -30,6 +30,8 @@ const empty = {
   interests: "",
   availableFrom: "",
   availableUntil: "",
+  level: "",
+  travel: "",
 };
 const prefs = (changes) => ({ ...empty, ...changes });
 const event = (changes) => ({
@@ -189,4 +191,165 @@ test("ties are deterministic and bad input is survivable", () => {
   ]);
   assert.equal(M.rank(null, prefs({ country: "CA" })).length, 0);
   assert.equal(M.rank([null, {}], prefs({ country: "CA" })).length, 2);
+});
+
+const fit = (e, p) =>
+  JSON.parse(JSON.stringify(M.fit(event(e), prefs(p))));
+const nothing = { roi: "", reasons: [] };
+const beginner = {
+  level: "beginner",
+  travel: "city",
+  city: "Waterloo",
+  country: "CA",
+};
+
+test("old saved prefs load and new fields are validated", () => {
+  const old = JSON.stringify({ country: "CA", city: "Waterloo" });
+  same(
+    start(memory({ [KEY]: old })).load(),
+    prefs({ country: "CA", city: "Waterloo" }),
+  );
+  const storage = memory();
+  const match = start(storage);
+  assert.equal(match.save(prefs({ level: "advanced", travel: "moon" })), true);
+  same(match.load(), prefs({ level: "advanced" }));
+  assert.equal(M.active(prefs({ travel: "anywhere" })), true);
+});
+
+test("no profile, closed, ended or too little known gives no rating", () => {
+  const rich = { city: "Waterloo", insight: { level: "beginner" } };
+  assert.deepEqual(fit(rich, {}), nothing);
+  assert.equal(fit(rich, beginner).roi, "high");
+  assert.deepEqual(
+    fit({ ...rich, application: { state: "closed" } }, beginner),
+    nothing,
+  );
+  assert.deepEqual(
+    fit({ ...rich, endUTC: "2026-12-01T00:00:00+00:00" }, beginner),
+    nothing,
+  );
+  assert.deepEqual(fit({ city: "Waterloo" }, beginner), nothing);
+  assert.deepEqual(fit({ city: "Boston", country: "US" }, beginner), nothing);
+  assert.deepEqual(fit({}, { level: "beginner" }), nothing);
+  assert.deepEqual(M.fit(null, prefs(beginner)).roi, "");
+});
+
+test("local beginner event beats a far advanced one", () => {
+  const near = { city: "Waterloo", insight: { level: "beginner" } };
+  const far = {
+    city: "Zürich",
+    country: "CH",
+    insight: { level: "advanced", travel: "none" },
+  };
+  assert.deepEqual(fit(near, beginner), {
+    roi: "high",
+    reasons: ["In Waterloo", "Beginner friendly"],
+  });
+  assert.deepEqual(fit(far, beginner), {
+    roi: "low",
+    reasons: [
+      "Beyond your travel range",
+      "Expects specialist skill",
+      "Far, travel not covered",
+    ],
+  });
+});
+
+test("travel covered or not changes the rating", () => {
+  const p = { ...beginner, level: "advanced", travel: "anywhere" };
+  const at = (travel) =>
+    fit(
+      {
+        city: "Boston",
+        country: "US",
+        insight: { level: "advanced", travel },
+      },
+      p,
+    );
+  assert.deepEqual(at("covered"), {
+    roi: "high",
+    reasons: ["Travel covered", "Matches your level"],
+  });
+  assert.equal(at("none").roi, "medium");
+  assert.equal(at("none").reasons[1], "Far, travel not covered");
+  assert.deepEqual(at(undefined), nothing); // one known fact is not enough
+});
+
+test("online events cost no travel", () => {
+  const online = {
+    mode: "Online",
+    city: "Online",
+    country: "",
+    insight: { prizes: "$5,000 in prizes", travel: "none" },
+  };
+  assert.deepEqual(fit(online, beginner), {
+    roi: "high",
+    reasons: ["Online, no travel", "Prizes listed"],
+  });
+});
+
+test("date clash and close deadline count against it", () => {
+  const dated = {
+    ...beginner,
+    availableFrom: "2027-03-01",
+    availableUntil: "2027-03-30",
+  };
+  assert.deepEqual(fit({ city: "Waterloo" }, dated), {
+    roi: "low",
+    reasons: ["Outside your dates", "In Waterloo"],
+  });
+  const closing = {
+    city: "Waterloo",
+    application: {
+      state: "before",
+      next: "hacker",
+      asOf: "2026-12-28T12:00:00+00:00",
+    },
+    cutoffs: [{ id: "hacker", closesTo: "2026-12-30T04:59:00+00:00" }],
+  };
+  assert.deepEqual(fit(closing, beginner), {
+    roi: "medium",
+    reasons: ["In Waterloo", "Closes within 2 days"],
+  });
+});
+
+test("rank follows the rating inside each group", () => {
+  const p = { ...beginner, interests: "ai", travel: "country" };
+  const list = [
+    event({ id: "low", country: "US", topic: "Web3" }),
+    event({ id: "unknown", country: "" }),
+    event({ id: "medium", topic: "Web3" }),
+    event({ id: "high", city: "Waterloo", topic: "AI" }),
+    event({
+      id: "closed",
+      city: "Waterloo",
+      topic: "AI",
+      application: { state: "closed" },
+    }),
+  ];
+  const ids = ["high", "medium", "unknown", "low", "closed"];
+  assert.deepEqual(order(list, p), ids);
+  assert.deepEqual(
+    [...M.rank(list, prefs(p))].map((e) => M.fit(e, prefs(p)).roi),
+    ["high", "medium", "", "low", ""],
+  );
+});
+
+test("malformed insight is ignored field by field", () => {
+  const p = { ...beginner, travel: "anywhere" };
+  for (const insight of [
+    null,
+    undefined,
+    "beginner",
+    7,
+    [],
+    { level: "expert", travel: "free", prizes: 9, size: "500" },
+    { size: Infinity },
+    { size: -500 },
+  ])
+    assert.deepEqual(fit({ city: "Waterloo", insight }, p), nothing);
+  assert.equal(
+    fit({ city: "Waterloo", insight: { level: "x", size: 500 } }, p).roi,
+    "high",
+  );
 });
