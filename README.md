@@ -14,6 +14,8 @@ Python 3.12 on macOS or Linux with system IANA time zone data. No runtime packag
 
 **Can I go?** Save Hack Canada, DeltaHacks and McHacks. In **Saved**, choose **DeltaHacks** as the one you must attend. Hack Canada falls out of the weekend plan because the dates overlap, but remains saved. Hack Canada says hacker applications have closed without giving an exact cutoff. Select a seven-day break and McHacks falls out too.
 
+The plan checks dates, not acceptance. Marking a hackathon applied keeps its weekend and removes its deadline reminders. Skipping it leaves it saved but takes it out of the plan and reminders. Filtering Saved limits the plan and exports to the matching rows.
+
 Export the hackathons in your plan, everything saved, or the application cutoffs as a separate calendar. Saves, priority and gap stay in this browser across reloads and catalog corrections.
 
 [Phone view](docs/mobile.png) · [Details](docs/mobile-detail.png) · [Source notes](SOURCES.md)
@@ -62,7 +64,7 @@ That example is not a real deadline. Leave `zone` empty unless the organizer sta
 
 ## Verify
 
-Run `python3 -m unittest discover -s tests -v`. With Chrome, Playwright 1.66.0 and the default server running, use `python3 tests/browser.py` or add `--record` for the walkthrough. `python3 app.py --as-of 2027-01-05T12:00Z` fixes the clock for a repeatable check. Only `--capture` replaces the documentation screenshots. The browser journey exercises four widths, including conflict detection, reload, calendar download, filtering and the mobile detail sheet.
+Run `python3 -m unittest discover -s tests -v`. With Chrome, Playwright 1.66.0 and the default server running, use `python3 tests/browser.py` or add `--record` for the walkthrough. `python3 app.py --as-of 2027-01-05T12:00Z` fixes the clock for a repeatable check. Only `--capture` replaces the documentation screenshots. The browser journey exercises five widths, including conflict detection, reload, calendar download, filtering and the mobile detail sheet.
 
 Run `python3 tests/browser_correction.py` to verify that a saved McHacks entry survives a reviewed cutoff correction. It uses a temporary catalog and starts its own server.
 

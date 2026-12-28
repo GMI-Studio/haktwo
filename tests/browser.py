@@ -148,6 +148,11 @@ def journey(b, width, height, record=False):
         expect(p.locator(".pick")).to_have_count(2)
         expect(p.locator("#notice")).to_be_empty()
     p.locator("#browse").click()
+    p.locator("#search").fill("Toronto Hardware")
+    expect(p.locator("#list .pick")).to_have_count(1)
+    expect(p.locator("#list")).to_contain_text("MakeUofT")
+    p.locator("#search").fill("no matches for this")
+    p.locator("#list .empty button").click()
     p.locator('#application [data-value="possible"]').click()
     expect(p.locator("#list .pick")).to_have_count(2)
     for slug in ("illinois27", "makeuoft27"):
@@ -164,6 +169,28 @@ def journey(b, width, height, record=False):
     p.get_by_role("button", name="Applied: HackIllinois 2027").click()
     expect(p.locator("#apply .applyPick")).to_have_count(1)
     expect(p.locator("#apply")).to_contain_text("MakeUofT")
+    expect(p.locator("#cutoffExport")).to_have_attribute(
+        "href", "/cutoffs.ics?id=makeuoft27"
+    )
+    p.get_by_role("button", name="Skip: MakeUofT 2027").click()
+    expect(p.locator("#cutoffExport")).to_be_hidden()
+    expect(p.locator("#apply .applyPick")).to_have_count(0)
+    expect(p.locator("#planExport")).to_be_visible()
+    assert "makeuoft27" not in p.locator("#planExport").get_attribute("href")
+    p.locator('#list [data-id="makeuoft27"] .pick').click()
+    p.locator(scope + ' [data-mark="skipped"]').click()
+    if small:
+        p.keyboard.press("Escape")
+    p.locator("#search").fill("Toronto Hardware")
+    expect(p.locator("#planExport")).to_have_attribute(
+        "href", "/saved.ics?id=makeuoft27"
+    )
+    if not small:
+        expect(p.locator("#detail")).to_contain_text("MakeUofT")
+    p.locator("#search").fill("no such hackathon")
+    expect(p.locator("#planExport")).to_be_hidden()
+    expect(p.locator("#detail")).to_be_hidden()
+    p.locator("#list .empty button").click()
     p.reload()
     p.locator("#saved").click()
     expect(p.locator("#apply .applyPick")).to_have_count(1)
@@ -226,7 +253,7 @@ def journey(b, width, height, record=False):
 
 with sync_playwright() as engine:
     b = engine.chromium.launch(channel="chrome")
-    for w, h in [(1440, 900), (390, 844), (320, 710), (1024, 780)]:
+    for w, h in [(1440, 900), (390, 844), (375, 667), (320, 710), (1024, 780)]:
         journey(b, w, h)
     if "--record" in sys.argv:
         journey(b, 1440, 900, True)

@@ -79,12 +79,15 @@ const savePlan = () =>
 function toggle(id) {
   if (saved.has(id)) {
     saved.delete(id);
+    delete marks[id];
+    store(markKey, marks);
     if (priority === id) {
       priority = "";
       savePlan();
     }
   } else saved.add(id);
   store(savedKey, [...saved]);
+  if (view) setItems(items);
   render();
   const next = $(
     compact.matches && $("mobile").open ? "sheet" : "list",
@@ -95,6 +98,10 @@ function toggle(id) {
 function mark(id, value) {
   if (marks[id] === value) delete marks[id];
   else marks[id] = value;
+  if (marks[id] === "skipped" && priority === id) {
+    priority = "";
+    savePlan();
+  }
   store(markKey, marks);
   render();
 }
@@ -296,7 +303,7 @@ function detail(el, e) {
     row.setAttribute("aria-label", "My application");
     for (const [value, label] of [
       ["applied", "I applied"],
-      ["skipped", "Skip applying"],
+      ["skipped", "Skip hackathon"],
     ]) {
       const btn = add(row, "button", label, "control");
       btn.dataset.mark = value;
@@ -317,7 +324,7 @@ function detail(el, e) {
   }
   field("Location", [e.venue, e.city, e.region].filter(Boolean).join(", "));
   field("Eligibility", e.eligibility || "Check the organizer’s requirements.");
-  const other = items.filter((x) => saved.has(x.id) && overlap(x, e));
+  const other = items.filter((x) => saved.has(x.id) && marks[x.id] !== "skipped" && overlap(x, e));
   if (other.length)
     field("Same weekend", other.map((x) => x.title).join(", ") + " (saved)");
   const prior = feed.rows.find((r) => matchedEvent(r)?.id === e.id);
@@ -474,12 +481,10 @@ function render() {
   if (tab === "archive" || tab === "projects") return;
   const shortlist = shortlisted();
   $("headline").textContent = view ? "Saved" : "Hackathons";
-  $("export").hidden = !view || !shortlist.length;
-  $("export").href = ics(shortlist.map((e) => e.id));
   const clash = [];
   shortlist.forEach((a, i) => {
     for (const b of shortlist.slice(i + 1))
-      if (overlap(a, b)) clash.push(a.title + " + " + b.title);
+      if (marks[a.id] !== "skipped" && marks[b.id] !== "skipped" && overlap(a, b)) clash.push(a.title + " + " + b.title);
   });
   $("notice").textContent = [
     storageWarning,
@@ -491,16 +496,16 @@ function render() {
   ]
     .filter(Boolean)
     .join(" ");
-  const q = fold($("search").value.trim());
+  const terms = fold($("search").value.trim()).split(/\s+/);
   const matched = items.filter(
     (e) =>
       (!view || saved.has(e.id)) &&
       ($("past").checked || !isPast(e)) &&
       (!$("region").value || e.city === $("region").value) &&
       (!$("mode").value || e.mode === $("mode").value) &&
-      fold(
-        [e.title, e.topic, e.city, e.region, e.venue, e.eligibility].join(" "),
-      ).includes(q),
+      terms.every((term) =>
+        fold([e.title, e.topic, e.city, e.region, e.venue, e.eligibility].join(" ")).includes(term)
+      ),
   );
   for (const btn of $("application").children) {
     btn.dataset.count = btn.dataset.value
@@ -528,7 +533,7 @@ function render() {
     "filtered",
     $("past").checked || $("sort").value !== "cutoff",
   );
-  const inView = (e) => shown.includes(e) || (view && shortlist.includes(e));
+  const inView = (e) => shown.includes(e);
   let selected = items.find((e) => e.id === chosen);
   if (!selected || !inView(selected)) {
     if ($("mobile").open) $("mobile").close();
@@ -537,20 +542,30 @@ function render() {
   }
   $("list").replaceChildren();
   document.querySelector(".columns").hidden = !shown.length;
-  if (!shown.length)
-    add(
+  if (!shown.length) {
+    const empty = add(
       $("list"),
       "p",
       view && !shortlist.length
         ? "Nothing saved yet. Use the bookmark beside a hackathon."
-        : "No hackathons match. Reset filters or include past ones.",
+        : "No hackathons match. ",
       "empty",
     );
+    if (!view || shortlist.length) {
+      const clear = add(empty, "button", "Reset filters", "control");
+      clear.onclick = reset;
+    }
+  }
   for (const e of shown) drawRow(e, shown[0].start.slice(0, 4));
   detail($("detail"), selected);
   $("detail").hidden = !selected;
   if ($("mobile").open) detail($("sheet"), selected);
-  drawPlan(shortlist);
+  const filteredPlan = view && shown.length !== shortlist.length;
+  if (filteredPlan) $("result").textContent = "Filtered plan · " + count(shown.length);
+  $("export").textContent = filteredPlan ? "All results ↓" : "All saved ↓";
+  $("export").hidden = !view || !shown.length;
+  $("export").href = ics(shown.map((e) => e.id));
+  drawPlan(shown.filter((e) => marks[e.id] !== "skipped"));
 }
 function reset() {
   $("search").value = "";
@@ -698,6 +713,7 @@ function navigate(to) {
   } else if (tab === "archive") drawSources();
   else {
     view = tab === "saved";
+    setItems(items);
     reset();
   }
 }
@@ -753,12 +769,18 @@ function drawApply(shortlist, plan) {
 async function drawPlan(shortlist) {
   const version = ++planVersion;
   const active = view && shortlist.length > 0;
+  if (view) {
+    for (const row of document.querySelectorAll("#list .row"))
+      if (marks[row.dataset.id] === "skipped")
+        row.querySelector(".planNote").textContent = "Outside your plan";
+  }
   $("planning").hidden = !active;
   $("applySection").hidden = !active;
   $("planExport").hidden = true;
-  $("cutoffExport").hidden = !active || !shortlist.some(exportable);
+  const pending = shortlist.filter((e) => !marks[e.id] && exportable(e));
+  $("cutoffExport").hidden = !active || !pending.length;
   if (!active) return;
-  $("cutoffExport").href = cutoffIcs(shortlist.map((e) => e.id));
+  $("cutoffExport").href = cutoffIcs(pending.map((e) => e.id));
   const pin = $("pin");
   pin.replaceChildren(new Option("No preference", ""));
   for (const e of shortlist) pin.append(new Option(e.title, e.id));
@@ -775,7 +797,7 @@ async function drawPlan(shortlist) {
     link.hidden = false;
     link.href = ics(plan.keep);
     link.textContent = "Export " + count(plan.keep.length) + " ↓";
-    $("export").hidden = plan.keep.length === shortlist.length;
+    $("export").hidden = plan.keep.length === document.querySelectorAll("#list .row").length;
     for (const row of document.querySelectorAll("#list .row")) {
       const reasons = plan.excluded[row.dataset.id];
       const note = row.querySelector(".planNote");
@@ -817,9 +839,10 @@ function setItems(data) {
     const select = $(id),
       value = select.value;
     select.length = 1;
-    for (const v of [...new Set(items.map((e) => e[key]))].sort())
+    for (const v of [...new Set(items.filter((e) => !view || saved.has(e.id)).map((e) => e[key]))].sort())
       select.append(new Option(v, v));
     select.value = value;
+    if (select.selectedIndex < 0) select.selectedIndex = 0;
   }
 }
 async function json(path) {
