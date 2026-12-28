@@ -2,17 +2,19 @@
 
 [Rayan Ali](https://github.com/rayanali2) · [Hamzah Ali](https://github.com/Humza1423)
 
-Plan a season of hackathons around one event you’d hate to miss. Set time aside for travel, see why dates fall out and export the weekends that fit. The optional local project index lets you look up earlier submissions by idea.
+Find a hackathon, see when applications close, save it and work out whether the weekend fits. Every cutoff links to the organizer page it came from. Dates that clash never stop you from applying to both.
 
 ![Two saved events share dates in January](docs/desktop-saved.png)
 
 ## Open the guide
 
-Python 3.12 on macOS or Linux with system IANA time zone data. No runtime packages. From this directory run `python3 app.py` and visit http://127.0.0.1:8790. The first launch loads [events.csv](events.csv) if the SQLite catalog is empty.
+Python 3.12 on macOS or Linux with system IANA time zone data. No runtime packages. From this directory run `python3 app.py` and visit http://127.0.0.1:8790. The first launch loads the bundled list.
 
-Save Hack Canada, DeltaHacks and McHacks. In **Saved**, choose **DeltaHacks** as the event you must attend. Hack Canada falls out because the dates overlap. Select a seven-day break and McHacks falls out too. Set it to 48 hours and **Export 2 events**. The original three bookmarks, priority and gap stay in this browser across reloads. Removing the required event also clears its priority. **All saved** exports the unfiltered shortlist, including conflicts. The date filter controls whether past events are eligible. Search and week filters narrow the displayed rows only.
+**Can I still apply?** Each hackathon lists every published application window with its time, zone, source and date checked. A priority window can close while the regular one is still ahead. If the organizer gives no time or zone, Haktwo says so and warns that it may have closed for as long as that is possible. If nothing is published, the cutoff is unknown. It never assumes midnight, a zone or that applications are open.
 
-To inspect the source and date checked, select an event. Try `montreal` to find Montréal. **Filters** holds location, format, sorting and **Include past**. Reset keeps bookmarks.
+**Can I go?** Save Hack Canada, DeltaHacks and McHacks. In **Saved**, choose **DeltaHacks** as the one you must attend. Hack Canada falls out of the weekend plan because the dates overlap, but stays under **Apply next** while its cutoff allows. Select a seven-day break and McHacks falls out too.
+
+Export the hackathons in your plan, everything saved, or the application cutoffs as a separate calendar. Saves, priority and gap stay in this browser across reloads and catalog corrections.
 
 [Phone view](docs/mobile.png) · [Details](docs/mobile-detail.png) · [Source notes](SOURCES.md)
 
@@ -28,28 +30,38 @@ PYTHONPATH=/path/to/checkout python3 app.py --projects /path/to/checkout/winners
 
 **Past projects** appears only with a loaded index. Try `real time`, switch between **Any word** and **All words**, filter by event and inspect the matched words in context. Search stays on this machine. Following a Devpost link opens an external website. Missing results cannot establish originality. Keep private submissions out of public captures. This repository includes no copy of the search archive.
 
-## Import an event list
+## Import and correct a list
 
 ```sh
 python3 app.py import events.csv --db review.sqlite
-python3 app.py import events.csv --db review.sqlite
-python3 app.py list --db review.sqlite
+python3 app.py update corrected.csv --db review.sqlite          # show what would change
+python3 app.py update corrected.csv --db review.sqlite --apply  # save it
 python3 app.py serve --db review.sqlite --port 8791
 ```
 
-The second import reports eight duplicates with no new rows. Stop and restart the viewer to see new imports. Use a separate database per collection and port for distinct bookmark sets. The read-only viewer serves the complete selected collection on loopback. Use public event information only. The app never fetches submitted URLs. Review sources before opening any links.
+`import` adds new hackathons and refuses changed facts. `update` accepts them when the correction has a newer checked date, shows each changed field and keeps the original ID, so bookmarks and calendar entries survive. Replaced records are kept in the database. Restart the viewer to see changes.
 
-Accepts UTF-8 CSV with the supplied header or a .json array of objects with the same string fields, up to 500 rows and 500 KB per import. Use stable lowercase IDs with letters, digits or hyphens. Title, start, end, zone, city, region, mode, topic, URL and checked date are required. Supply empty strings for unknown venue, eligibility or deadline. Dates use YYYY-MM-DD. Ranges include the last event day. Use IANA zones and one of In person, Online or Hybrid. Deadlines are optional calendar dates. Verify exact times with the organizer.
+Started without `--db`, the app uses `events.sqlite` and applies corrections from the bundled [events.csv](events.csv) each time it starts. Your own additions stay. A catalog you choose with `--db` changes only when you run a command on it. Use a separate port for a distinct set of bookmarks.
+
+Accepts UTF-8 CSV with the supplied header or a .json array of objects with the same fields, up to 500 rows and 500 KB. Lists with the older `deadline` column still import. Use stable lowercase IDs, YYYY-MM-DD dates that include the last day, IANA zones and one of In person, Online or Hybrid. `cutoffs` is empty or a JSON array of windows:
+
+```json
+[{"id": "regular", "label": "Regular", "opens": "", "closes": "2027-01-29T23:59", "zone": "America/Chicago",
+  "source": "https://organizer.example/apply", "checked": "2026-12-28", "note": ""}]
+```
+
+That example is not a real deadline. Leave `zone` empty unless the organizer states one. Anywhere on Earth is `Etc/GMT+12`. The app never fetches submitted URLs. Use public information only.
 
 ## How the data moves
 
-- events.py validates the full input in one SQLite transaction. The ID and a second key built from normalized title, start day and city must not conflict with prior records. A repeated row may advance its check date. Differences in other fields, even punctuation in an otherwise normalized match, stop the import for review. For a corrected collection, import a reviewed file into a new database.
-- Each start and the day after each end are converted from local midnight to UTC. The browser checks half-open intervals for clashes. All-day iCalendar exports retain local dates and use an exclusive end date. Calendar identifiers remain stable across equivalent imports. The app doesn't know actual session times, application status or travel distances.
-- The planner keeps an optional fixed event, removes conflicting candidates and picks the earliest finishing compatible event on either side. For equal-value intervals this maximizes attendance with the requested minimum elapsed hours between all-day blocks. It reports each exclusion and the selected event responsible.
+- events.py validates the full input in one SQLite transaction. The ID and a second key built from normalized title, start day and city must not conflict with prior records.
+- Each cutoff becomes the earliest and latest moment it could mean. An exact time in a known zone is one instant. A date without a zone spans every zone on Earth. planner.py compares that range with the current time, so an ambiguous cutoff is never called closed early.
+- Attendance uses local all-day blocks converted to UTC and checked as half-open intervals. The planner keeps an optional fixed hackathon and picks the earliest finishing compatible one on either side, which maximizes attendance for the chosen gap. It names the reason for each exclusion. Application status plays no part in it.
+- Attendance exports are all-day entries with an exclusive end date. Cutoff exports are separate entries, timed only when both time and zone are published. Calendar identifiers stay the same after a correction. The app doesn't know session times, whether you were accepted or travel distances.
 - The weekly strip and filtering use local event dates. Bookmarks and filtering are client-side. The viewer is intended for small collections. No login, tracking, crawler or auto-refresh.
 
 ## Verify
 
-Run `python3 -m unittest discover -s tests -v`. With Chrome, Playwright 1.66.0 and the default eight-event server running, use `python3 tests/browser.py` or add `--record` for the walkthrough. Only `--capture` replaces the documentation screenshots. The browser journey exercises four widths, including conflict detection, reload, calendar download, filtering and the mobile detail sheet.
+Run `python3 -m unittest discover -s tests -v`. With Chrome, Playwright 1.66.0 and the default server running, use `python3 tests/browser.py` or add `--record` for the walkthrough. `python3 app.py --as-of 2027-01-05T12:00Z` fixes the clock for a repeatable check. Only `--capture` replaces the documentation screenshots. The browser journey exercises four widths, including conflict detection, reload, calendar download, filtering and the mobile detail sheet.
 
-Manual event facts were checked December 12, 2026. Recheck before travel or publication. The proposed MIT license covers original code and artwork. No organizer endorsement or rights to third-party brands or sites are implied.
+Each record shows when it was last checked. Recheck before travel or publication. The proposed MIT license covers original code and artwork. No organizer endorsement or rights to third-party brands or sites are implied.
