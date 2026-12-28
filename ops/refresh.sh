@@ -23,13 +23,13 @@ if [ -n "${HAKTWO_CONTAINER:-}" ]; then
     mkdir -p "$BACKUP_DIR"
     docker cp "$HAKTWO_CONTAINER:/srv/haktwo/events.sqlite" \
         "$BACKUP_DIR/events-$STAMP.sqlite" || true
-    docker exec "$HAKTWO_CONTAINER" python3 app.py refresh
+    docker exec "$HAKTWO_CONTAINER" python3 app.py refresh --provider globalfeed
     docker kill --signal HUP "$HAKTWO_CONTAINER"
 else
     mkdir -p "$ROOT/backups"
     [ -f "$DB" ] && cp "$DB" "$ROOT/backups/events-$STAMP.sqlite"
     cd "$ROOT"
-    python3 app.py refresh
+    python3 app.py refresh --provider globalfeed
     PIDFILE=${HAKTWO_PIDFILE:-$ROOT/run/gunicorn.pid}
     if [ -f "$PIDFILE" ]; then
         kill -HUP "$(cat "$PIDFILE")"
