@@ -796,7 +796,13 @@ async function drawPlan(shortlist) {
   } catch {
     if (version !== planVersion) return;
     $("apply").replaceChildren();
-    add($("apply"), "li", "Unavailable. Reload to retry.", "empty");
+    const error = add($("apply"), "li", "Couldn’t load your plan. ", "empty");
+    const retry = add(error, "button", "Try again", "control");
+    retry.id = "retryPlan";
+    retry.onclick = () => {
+      render();
+      $("applyTitle").focus();
+    };
     $("notice").textContent =
       "Schedule unavailable. All saved hackathons can still be exported.";
   }

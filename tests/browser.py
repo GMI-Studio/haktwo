@@ -175,6 +175,18 @@ def journey(b, width, height, record=False):
         p.keyboard.press("Escape")
     expect(p.locator("#apply .applyPick")).to_have_count(2)
     check()
+    # Force one failed plan request. Saves and the unfiltered export must
+    # survive, and trying again must restore the computed plan.
+    p.route(
+        "**/plan?*", lambda route: route.fulfill(status=200, body="invalid"), times=1
+    )
+    p.locator("#gap").select_option("24")
+    expect(p.locator("#notice")).to_contain_text("Schedule unavailable")
+    expect(p.locator("#export")).to_be_visible()
+    expect(p.locator("#planExport")).to_be_hidden()
+    p.locator("#retryPlan").click()
+    expect(p.locator("#planExport")).to_be_visible()
+    expect(p.locator("#notice")).to_be_empty()
     p.locator("#archive").click()
     check()
     if p.locator(".archiveRow").count():
