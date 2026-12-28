@@ -1,6 +1,14 @@
 # Running Haktwo in public
 
-Nothing is deployed yet. This describes the setup in `ops/`, what was tested, and what is left before a launch.
+**https://haktwo.vercel.app** runs on Vercel for now. The rest of this page describes the container setup in `ops/`, which is ready but not in use.
+
+## Vercel
+
+- `ops/vercel.sh` refreshes the feeds and publishes the current checkout. Pushing to GitHub does not publish anything.
+- `api/index.py` wraps the same `production.py` app. A deployment's files are read-only, so it copies the catalog to `/tmp` and refetches feeds that are a day old after a reply goes out. A failed fetch keeps the last good feed.
+- Vercel's CDN keeps public pages for five minutes. Calendar and plan requests always reach the app.
+- Vercel's own request log shows full addresses, including saved event ids. The container setup drops them.
+- Events that only MLH lists link to their MLH page. Choose MLH under Source to see just those.
 
 ## How it runs
 

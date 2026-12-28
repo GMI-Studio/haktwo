@@ -8,7 +8,7 @@ Find a hackathon anywhere in the world, see when applications close, rank what s
 
 ## Open the guide
 
-Python 3.12 on macOS or Linux with system IANA time zone data. No runtime packages for local use. From this directory run `python3 app.py` and visit http://127.0.0.1:8790.
+Live at **https://haktwo.vercel.app**. To run it yourself you need Python 3.12 on macOS or Linux with system IANA time zone data. No runtime packages for local use. From this directory run `python3 app.py` and visit http://127.0.0.1:8790.
 
 The first launch loads the bundled worldwide catalog without mandatory network calls: 236 hackathons across 68 countries checked December 28, 2026 from organizer pages ([catalog/organizer.json](catalog/organizer.json)), [Hack Club Hackathons](https://hackathons.hackclub.com/) ([catalog/globalfeed.json](catalog/globalfeed.json)), verified application links ([catalog/links.json](catalog/links.json)), and the reviewed local baseline ([events.csv](events.csv)). Each listing gets a procedural pixel-art skyline print drawn locally on `<canvas>`. A global program running across dozens of city hubs on the same dates and application form folds into a single expandable row until you search or pick a country or city.
 
