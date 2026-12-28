@@ -28,7 +28,8 @@ body {
 button,
 select,
 a,
-input {
+input,
+textarea {
   color: inherit;
   font: inherit;
 }
@@ -164,7 +165,7 @@ h1::after {
 .filter,
 select,
 #lookup,
-#prefs input {
+.ask :is(input, textarea) {
   background-color: var(--field);
   border: 1px solid #d9d9d1;
   border-radius: 7px;
@@ -174,6 +175,12 @@ select,
 }
 select {
   padding: 0 8px;
+}
+.ask textarea {
+  height: auto;
+  padding: 10px 14px;
+  line-height: 1.45;
+  resize: vertical;
 }
 .search {
   width: clamp(240px, 23vw, 325px);
@@ -378,32 +385,100 @@ footer,
   font: 12px/1.5 var(--mono);
   color: var(--muted);
 }
+/* about you */
 #prefs {
+  padding: 4px 28px 0;
+}
+#profile {
+  max-width: min(95vw, 680px);
+  scroll-padding: 56px 0 96px;
+}
+#profile h2 {
+  font-size: 38px;
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: -0.065em;
+}
+#profile h2::after {
+  content: ".";
+  color: var(--accent);
+}
+#profile .sectionHead {
+  min-height: 44px;
+  margin-top: 22px;
+  padding: 0;
+}
+#profile h3 {
+  font-size: 17px;
+  letter-spacing: -0.035em;
+  font-weight: 600;
+}
+.ask {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 14px 12px;
-  padding: 0 0 22px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+  padding: 16px 0 6px;
   font-size: 13px;
   color: var(--muted);
 }
-#prefs label {
+.ask label {
   display: grid;
   gap: 5px;
 }
-#prefs :is(input, select) {
+.ask .wide {
+  grid-column: 1 / -1;
+}
+.ask :is(input, select, textarea) {
   width: 100%;
   font-size: 15px;
   color: var(--ink);
 }
-.prefEnd {
-  grid-column: 1 / -1;
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding: 14px 0 calc(18px + env(safe-area-inset-bottom));
+  background: var(--field);
+  box-shadow: 0 -10px 10px var(--field);
+}
+
+/* one-tap copies beside Apply */
+.kit {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 18px;
+  gap: 0 16px;
+  font-size: 14px;
 }
-.prefEnd small {
-  margin-left: auto;
+.kit button {
+  min-height: 34px;
+}
+.kit .lead {
+  min-width: 52px;
+  color: var(--muted);
+}
+.kit .yes,
+.kit button.yes:hover {
+  color: var(--yes);
+}
+#applyKit {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+:is(#detail, #sheet) > .kit {
+  margin-top: 14px;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 #applySection {
   margin-bottom: 36px;
@@ -708,7 +783,7 @@ dialog::backdrop {
   background: #12121185;
   backdrop-filter: blur(5px);
 }
-dialog form {
+.close {
   text-align: right;
   padding: 0 20px;
   position: sticky;
@@ -716,7 +791,7 @@ dialog form {
   z-index: 1;
   background: var(--paper);
 }
-dialog form button {
+.close button {
   height: 46px;
 }
 #sheet {
@@ -865,9 +940,6 @@ footer {
   }
 }
 @media (max-width: 1020px) {
-  #prefs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .board {
     display: block;
   }
@@ -877,7 +949,8 @@ footer {
   .pick {
     padding-left: 0;
   }
-  #apply li {
+  #apply li,
+  #applyKit {
     padding-inline: 0;
   }
   .tools {
@@ -949,7 +1022,7 @@ footer {
   }
   .search input,
   #lookup,
-  #prefs :is(input, select) {
+  .ask :is(input, select, textarea) {
     font-size: 16px;
     min-width: 0;
   }
@@ -1002,7 +1075,16 @@ footer {
     text-align: right;
   }
   #prefs {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 20px;
+  }
+  .ask {
+    gap: 12px;
+  }
+  .ask [type="date"] {
+    padding-inline: 8px;
+  }
+  .kit button {
+    min-height: 40px;
   }
   #apply li:not(.empty) {
     flex-wrap: wrap;
@@ -1070,7 +1152,8 @@ footer {
   dl {
     grid-template-columns: 77px minmax(0, 1fr);
   }
-  #mobile {
+  dialog,
+  #profile {
     margin: auto 0 0;
     max-width: 100%;
     max-height: 92dvh;

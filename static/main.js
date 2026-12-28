@@ -105,6 +105,7 @@ function readStorage() {
     : "0";
   if (priority && priority !== plan.pin) savePlan();
   readPrefs();
+  readKit();
 }
 const savePlan = () =>
   store(planKey, { pin: priority, hours: $("gap").value });
@@ -139,10 +140,11 @@ function showPrefs() {
   $("forYou").querySelector("span").textContent = text;
   $("forYou").title = ranked() ? text : "Rank by what suits you";
 }
-function openPrefs(open) {
-  $("prefs").hidden = !open;
-  $("forYou").setAttribute("aria-expanded", open);
-  if (!open) return;
+// One place for everything about you. It opens over the page so the event panel
+// and Apply next can reach it too.
+let opener;
+function openProfile(from, first) {
+  opener = { button: from, near: from.closest("#applyKit, #detail") };
   const select = $("prefCountry");
   select.length = 1;
   const codes = new Set(items.map((e) => e.country).filter(Boolean));
@@ -152,19 +154,123 @@ function openPrefs(open) {
   for (const [id, key] of Object.entries(prefFields))
     $(id).value = prefs[key] || "";
   $("prefUntil").min = $("prefFrom").value;
-  select.focus({ preventScroll: true });
+  for (const id of Object.keys(kitFields)) $(id).value = kit[id] || "";
+  armClear(false);
+  $("kitClear").hidden = !kitSet();
+  $("profile").showModal();
+  $("forYou").setAttribute("aria-expanded", true);
+  $(first).focus({ preventScroll: true });
+  if (first in kitFields)
+    $(first).closest(".ask").previousElementSibling.scrollIntoView();
+  else $("profile").scrollTop = 0;
 }
 function applyPrefs(next) {
+  const changed = JSON.stringify(next) !== JSON.stringify(prefs);
+  $("profile").close();
+  if (!matcher || !changed) return;
   prefs = next;
   if (!matcher.save(prefs))
     storageWarning = "Changes are kept for this tab only.";
   showPrefs();
-  openPrefs(false);
   $("sort").value = defaultSort();
-  chosen = null;
+  if (opener.button === $("forYou")) chosen = null;
   refilter();
-  $("forYou").focus({ preventScroll: true });
 }
+// The list and panel redraw on save, so find the control again by its place.
+function refocus() {
+  const place = $("mobile").open ? $("sheet") : opener.near;
+  const at = opener.button.isConnected
+    ? opener.button
+    : place?.querySelector(".kitEdit");
+  at?.focus({ preventScroll: true });
+}
+
+// Answers a student types into every application form. They are copied by hand,
+// one at a time, and never leave this browser.
+const kitKey = "haktwo.kit.v1";
+const kitFields = {
+  kitName: "Name",
+  kitEmail: "Email",
+  kitSchool: "School",
+  kitProgram: "Program",
+  kitGithub: "GitHub",
+  kitLinkedin: "LinkedIn",
+  kitResume: "Résumé",
+  kitAbout: "Why attend",
+  kitProject: "Project",
+};
+let kit = {};
+const kitSet = () => Object.values(kit).some(Boolean);
+function readKit() {
+  const stored = load(kitKey, {});
+  kit = {};
+  for (const id of Object.keys(kitFields))
+    if (typeof stored?.[id] === "string")
+      kit[id] = stored[id].slice(0, $(id).maxLength);
+  drawKits();
+}
+function saveKit() {
+  for (const id of Object.keys(kitFields)) kit[id] = $(id).value.trim();
+  store(kitKey, kit);
+  $("kitClear").hidden = !kitSet();
+  drawKits();
+}
+const drawKits = () => document.querySelectorAll(".kit").forEach(drawKit);
+function drawKit(el) {
+  el.replaceChildren();
+  el.setAttribute("role", "group");
+  el.setAttribute("aria-label", "Your details");
+  const edit = (label) => {
+    const btn = add(el, "button", label, "kitEdit link");
+    btn.onclick = () => openProfile(btn, "kitName");
+    return btn;
+  };
+  if (!kitSet()) return edit("Save your details to copy into forms");
+  const lead = add(el, "span", "Copy", "lead");
+  const said = document.createElement("span");
+  said.className = "unseen";
+  said.setAttribute("role", "status");
+  for (const [id, label] of Object.entries(kitFields)) {
+    if (!kit[id]) continue;
+    const btn = add(el, "button", label, "quiet");
+    btn.setAttribute("aria-label", "Copy " + label);
+    btn.onclick = async () => {
+      const done = await copy(kit[id], el);
+      for (const b of el.querySelectorAll(".quiet"))
+        b.classList.toggle("yes", b === btn && done);
+      lead.textContent = done ? "Copied" : "Blocked";
+      lead.classList.toggle("yes", done);
+      said.textContent = done
+        ? label + " copied"
+        : "This browser blocked copying " + label;
+    };
+  }
+  edit("Edit").setAttribute("aria-label", "Edit your details");
+  el.append(said);
+}
+async function copy(text, near) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Plain http pages have no clipboard API. Stay inside the open dialog.
+    const back = document.activeElement;
+    const box = add(near, "textarea", "", "unseen");
+    box.value = text;
+    box.select();
+    const done = document.execCommand("copy");
+    box.remove();
+    back?.focus({ preventScroll: true });
+    return done;
+  }
+}
+// Typed answers take effort, so clearing them asks once more on the button.
+let armed = false;
+function armClear(on) {
+  armed = on;
+  $("kitClear").textContent = on ? "Clear all details?" : "Clear";
+}
+
 // match.js lists blockers first, then matches, then caveats. Application
 // wording is left out here because every row and detail already carries it.
 const BLOCKED = ["Outside your dates", "Runs past your dates"];
@@ -499,6 +605,8 @@ function detail(el, e) {
     deadlines.href = cutoffIcs([e.id]);
     deadlines.download = "";
   }
+  if (!isPast(e) && !["closed", "upcoming"].includes(state))
+    drawKit(add(el, "div", "", "kit"));
   if (saved.has(e.id)) {
     const row = add(el, "div", "", "marks");
     row.setAttribute("role", "group");
@@ -952,7 +1060,6 @@ function render() {
   else if (ranked()) shown = matcher.rank(shown, prefs);
   $("result").textContent = count(shown.length) + (view ? " saved" : "");
   $("forYou").hidden = view || !matcher;
-  if (view && !$("prefs").hidden) openPrefs(false);
   const active =
     ["country", "region", "mode", "topic", "provider"].filter(
       (id) => $(id).value,
@@ -1439,19 +1546,36 @@ for (const id of ["prev", "next"])
 $("lookup").oninput = drawSources;
 $("lookup").oninput = drawSheet;
 $("partial").onchange = drawSheet;
-$("forYou").onclick = () => openPrefs($("prefs").hidden);
+$("forYou").onclick = () => openProfile($("forYou"), "prefCountry");
 $("prefs").onsubmit = (event) => {
   event.preventDefault();
+  saveKit();
   applyPrefs(
     Object.fromEntries(
       Object.entries(prefFields).map(([id, key]) => [key, $(id).value.trim()]),
     ),
   );
 };
+// Details save as you type, so Escape never loses a written answer.
+$("prefs").oninput = (event) => {
+  if (event.target.id in kitFields) saveKit();
+};
 $("prefClear").onclick = () =>
   applyPrefs(
     Object.fromEntries(Object.values(prefFields).map((key) => [key, ""])),
   );
+$("kitClear").onclick = () => {
+  if (!armed) return armClear(true);
+  for (const id of Object.keys(kitFields)) $(id).value = "";
+  saveKit();
+  armClear(false);
+  $("kitName").focus();
+};
+$("kitClear").onblur = () => armClear(false);
+$("profile").onclose = () => {
+  $("forYou").setAttribute("aria-expanded", false);
+  refocus();
+};
 // An end date before the start would match nothing.
 $("prefFrom").onchange = () => ($("prefUntil").min = $("prefFrom").value);
 $("moreBtn").onclick = () => {
@@ -1523,7 +1647,7 @@ Promise.all(["/events", "/features", "/archive"].map(json))
         ev.ctrlKey ||
         ev.altKey ||
         $("catalog").hidden ||
-        $("mobile").open ||
+        document.querySelector("dialog[open]") ||
         ev.target.matches("input,select,textarea")
       )
         return;
