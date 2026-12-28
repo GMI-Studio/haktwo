@@ -6,34 +6,34 @@
  },
  "delta13": {
   "level": "beginner",
-  "levelWhy": "First-time hackers welcome at any experience level.",
+  "levelWhy": "First-time hackers welcome at any experience level",
   "url": "https://www.deltahacks.com/",
   "checked": "2026-12-28",
   "size": 600
  },
  "hackcanada27": {
   "level": "beginner",
-  "levelWhy": "First-time hackers are very welcome — no experience needed.",
+  "levelWhy": "First-time hackers are very welcome — no experience needed",
   "travel": "partial",
   "url": "https://hackcanada.org/",
   "checked": "2026-12-28"
  },
  "illinois27": {
   "level": "beginner",
-  "levelWhy": "No prior coding experience needed; all skill levels welcome.",
+  "levelWhy": "No prior coding experience needed; all skill levels welcome",
   "travel": "partial",
   "url": "https://hackillinois.org/",
   "checked": "2026-12-28"
  },
  "makeuoft27": {
   "level": "beginner",
-  "levelWhy": "All experience levels; beginners to experts welcome.",
+  "levelWhy": "All experience levels; beginners to experts welcome",
   "url": "https://makeuoft.ca/",
   "checked": "2026-12-28"
  },
  "mc14": {
   "level": "beginner",
-  "levelWhy": "None in particular: beginners and pros both welcome.",
+  "levelWhy": "None in particular: beginners and pros both welcome",
   "travel": "none",
   "size": 750,
   "url": "https://mchacks.ca/",
@@ -54,7 +54,7 @@
  },
  "organizer-barcelona-hackathon-2027": {
   "level": "beginner",
-  "levelWhy": "First-timers are welcome.",
+  "levelWhy": "First-timers are welcome",
   "prizes": "€10,000+ in prizes",
   "size": 200,
   "url": "https://www.barcelonahackathon.com/",
@@ -67,13 +67,13 @@
  },
  "organizer-beacon-hacks-2027": {
   "level": "beginner",
-  "levelWhy": "No experience needed.",
+  "levelWhy": "No experience needed",
   "url": "https://www.beaconhacks.com/",
   "checked": "2026-12-28"
  },
  "organizer-beyond-prompt-2027": {
   "level": "beginner",
-  "levelWhy": "Beginners welcome; no-code tools allowed.",
+  "levelWhy": "Beginners welcome; no-code tools allowed",
   "prizes": "Up to A$500K in prizes & partner perks",
   "url": "https://www.fundexglobal.vc/hackathon",
   "checked": "2026-12-28"
@@ -86,7 +86,7 @@
  },
  "organizer-bloomhack-2027": {
   "level": "beginner",
-  "levelWhy": "No hackathon experience needed; first-time hackers welcome.",
+  "levelWhy": "No hackathon experience needed; first-time hackers welcome",
   "travel": "partial",
   "size": 150,
   "url": "https://bloomhack.wecs.uk/",
@@ -94,7 +94,7 @@
  },
  "organizer-boilermake-xiv": {
   "level": "beginner",
-  "levelWhy": "No experience or technical background required.",
+  "levelWhy": "No experience or technical background required",
   "travel": "none",
   "prizes": "$4000+ in prizes",
   "size": 500,
@@ -103,14 +103,14 @@
  },
  "organizer-brebeufhx-10": {
   "level": "beginner",
-  "levelWhy": "No experience needed; prizes and challenges for beginners.",
+  "levelWhy": "No experience needed; prizes and challenges for beginners",
   "prizes": "exclusive challenges and prizes for beginners",
   "url": "https://brebeufhackathon.com/",
   "checked": "2026-12-28"
  },
  "organizer-checkpoint-1": {
   "level": "beginner",
-  "levelWhy": "Free, beginner-friendly hackathons for teens 13 to 18.",
+  "levelWhy": "Free, beginner-friendly hackathons for teens 13 to 18",
   "url": "https://checkpointhacks.org/",
   "checked": "2026-12-28"
  },
@@ -128,7 +128,7 @@
  },
  "organizer-convergence-1-2027": {
   "level": "beginner",
-  "levelWhy": "First-timers can join; beginners are welcome.",
+  "levelWhy": "First-timers can join; beginners are welcome",
   "prizes": "$50K+ in prizes",
   "url": "https://convergence1.tech/",
   "checked": "2026-12-28"
@@ -141,7 +141,7 @@
  },
  "organizer-cruzhacks-2027": {
   "level": "beginner",
-  "levelWhy": "No experience is required; first-timer prize category.",
+  "levelWhy": "No experience is required; first-timer prize category",
   "url": "https://cruzhacks.com/",
   "checked": "2026-12-28"
  },
@@ -179,13 +179,13 @@
  },
  "organizer-cuhackit-27": {
   "level": "beginner",
-  "levelWhy": "Seasoned hackers and first-event builders both welcome.",
+  "levelWhy": "Seasoned hackers and first-event builders both welcome",
   "url": "https://cuhack.it/",
   "checked": "2026-12-28"
  },
  "organizer-datahacks-2027": {
   "level": "beginner",
-  "levelWhy": "No experience required; beginner workshops offered.",
+  "levelWhy": "No experience required; beginner workshops offered",
   "travel": "partial",
   "prizes": "$20K+ in prizes",
   "size": 500,
@@ -235,13 +235,13 @@
  },
  "organizer-eaq-quantum-bridge-2027": {
   "level": "beginner",
-  "levelWhy": "Any field; motivated beginners are welcome.",
+  "levelWhy": "Any field; motivated beginners are welcome",
   "url": "https://bridge.eaq.events/",
   "checked": "2026-12-28"
  },
  "organizer-earth-hacks-2027": {
   "level": "beginner",
-  "levelWhy": "Beginners welcome; all skill levels.",
+  "levelWhy": "Beginners welcome; all skill levels",
   "size": 200,
   "url": "https://earthhacks.dev",
   "checked": "2026-12-28"
@@ -259,7 +259,7 @@
  },
  "organizer-ellehacks-2027": {
   "level": "beginner",
-  "levelWhy": "Beginner-friendly; zero coding experience welcome.",
+  "levelWhy": "Beginner-friendly; zero coding experience welcome",
   "url": "https://ellehacks.com/",
   "checked": "2026-12-28"
  },
@@ -270,7 +270,7 @@
  },
  "organizer-ethglobal-cannes-2027": {
   "level": "beginner",
-  "levelWhy": "Page says beginner friendly.",
+  "levelWhy": "Page says beginner friendly",
   "prizes": "ENS $10,000",
   "size": 800,
   "url": "https://ethglobal.com/events/cannes2027",
@@ -278,21 +278,21 @@
  },
  "organizer-ethglobal-lisbon-2027": {
   "level": "beginner",
-  "levelWhy": "Page says beginner friendly.",
+  "levelWhy": "Page says beginner friendly",
   "size": 800,
   "url": "https://ethglobal.com/events/lisbon2027",
   "checked": "2026-12-28"
  },
  "organizer-ethglobal-new-york-2027": {
   "level": "beginner",
-  "levelWhy": "Page says beginner friendly.",
+  "levelWhy": "Page says beginner friendly",
   "size": 800,
   "url": "https://ethglobal.com/events/newyork2027",
   "checked": "2026-12-28"
  },
  "organizer-ethglobal-tokyo-2027": {
   "level": "beginner",
-  "levelWhy": "Page says beginner friendly.",
+  "levelWhy": "Page says beginner friendly",
   "size": 800,
   "url": "https://ethglobal.com/events/tokyo2027",
   "checked": "2026-12-28"
@@ -316,7 +316,7 @@
  },
  "organizer-hack-ncstate-2027": {
   "level": "beginner",
-  "levelWhy": "Zero technical background required.",
+  "levelWhy": "Zero technical background required",
   "travel": "none",
   "prizes": "Tiers of prizes per track",
   "size": 400,
@@ -331,8 +331,8 @@
  },
  "organizer-hack55-2027": {
   "level": "beginner",
-  "levelWhy": "Best beginner project award for teams at their first hackathon.",
-  "prizes": "four awards. no cash.",
+  "levelWhy": "Best beginner project award for teams at their first hackathon",
+  "prizes": "four awards. no cash",
   "url": "https://hack55.org",
   "checked": "2026-12-28"
  },
@@ -346,21 +346,21 @@
  },
  "organizer-hackbi-x": {
   "level": "beginner",
-  "levelWhy": "No programming experience needed; workshops throughout.",
+  "levelWhy": "No programming experience needed; workshops throughout",
   "prizes": "There will be prizes for each category",
   "url": "https://hackbi.org/",
   "checked": "2026-12-28"
  },
  "organizer-hackbu-2027": {
   "level": "beginner",
-  "levelWhy": "No experience required to apply.",
+  "levelWhy": "No experience required to apply",
   "travel": "none",
   "url": "https://hackbu.org/",
   "checked": "2026-12-28"
  },
  "organizer-hackhive-2027": {
   "level": "beginner",
-  "levelWhy": "First-time hackers welcome; no previous experience needed.",
+  "levelWhy": "First-time hackers welcome; no previous experience needed",
   "url": "https://www.hackhive.ca/",
   "checked": "2026-12-28"
  },
@@ -388,7 +388,7 @@
  },
  "organizer-hacktech-2027": {
   "level": "beginner",
-  "levelWhy": "First-time hackers are welcome.",
+  "levelWhy": "First-time hackers are welcome",
   "url": "https://hack.caltech.edu/",
   "checked": "2026-12-28"
  },
@@ -741,7 +741,7 @@
  },
  "organizer-ic-hack-27": {
   "level": "beginner",
-  "levelWhy": "No loads of experience needed; first years welcome.",
+  "levelWhy": "No loads of experience needed; first years welcome",
   "url": "https://ichack.org/",
   "checked": "2026-12-28"
  },
@@ -798,7 +798,7 @@
  },
  "organizer-leedshack-2027": {
   "level": "beginner",
-  "levelWhy": "Open and inclusive to all skill levels.",
+  "levelWhy": "Open and inclusive to all skill levels",
   "url": "https://leedshack.com/faq",
   "checked": "2026-12-28"
  },
@@ -810,7 +810,7 @@
  },
  "organizer-mac-a-thon-2027": {
   "level": "beginner",
-  "levelWhy": "No coding experience needed; beginners welcome.",
+  "levelWhy": "No coding experience needed; beginners welcome",
   "travel": "none",
   "url": "https://macathon.com/",
   "checked": "2026-12-28"
@@ -827,21 +827,21 @@
  },
  "organizer-makeathon-9": {
   "level": "beginner",
-  "levelWhy": "The event is beginner friendly; first-timers can join workshops.",
+  "levelWhy": "The event is beginner friendly; first-timers can join workshops",
   "prizes": "Prize pool ₹1,20,000",
   "url": "https://makeathon9.mlsctiet.com/",
   "checked": "2026-12-28"
  },
  "organizer-mango-hacks-2027": {
   "level": "beginner",
-  "levelWhy": "Built for first-timers; workshops start from zero.",
+  "levelWhy": "Built for first-timers; workshops start from zero",
   "size": 200,
   "url": "https://mangohacks.ecily.org",
   "checked": "2026-12-28"
  },
  "organizer-ntu-fintech-hackathon-2027": {
   "level": "beginner",
-  "levelWhy": "No technical experience is needed.",
+  "levelWhy": "No technical experience is needed",
   "url": "https://ntunfc.org/events/hackathon-2027/",
   "checked": "2026-12-28"
  },
@@ -853,7 +853,7 @@
  },
  "organizer-pennapps-xxvii": {
   "level": "beginner",
-  "levelWhy": "Welcomes participants of all experiences; beginner workshops.",
+  "levelWhy": "Welcomes participants of all experiences; beginner workshops",
   "url": "https://pennapps.com/",
   "checked": "2026-12-28"
  },
@@ -883,7 +883,7 @@
  },
  "organizer-qhacks-2027": {
   "level": "beginner",
-  "levelWhy": "Every skill level; first project or tenth welcome.",
+  "levelWhy": "Every skill level; first project or tenth welcome",
   "prizes": "20+ PRIZES",
   "size": 500,
   "url": "https://qhacks.io/",
@@ -908,27 +908,27 @@
  },
  "organizer-rosehack-27": {
   "level": "beginner",
-  "levelWhy": "No experience required; every level is welcome.",
+  "levelWhy": "No experience required; every level is welcome",
   "url": "https://rosehackucr.com/",
   "checked": "2026-12-28"
  },
  "organizer-sb-hacks-xiii": {
   "level": "beginner",
-  "levelWhy": "All experience levels; beginner workshops and challenge.",
+  "levelWhy": "All experience levels; beginner workshops and challenge",
   "size": 300,
   "url": "https://sbhacks.com/",
   "checked": "2026-12-28"
  },
  "organizer-sentinel-hacks-2027": {
   "level": "beginner",
-  "levelWhy": "Beginners welcome; no polished idea or experience needed.",
+  "levelWhy": "Beginners welcome; no polished idea or experience needed",
   "prizes": "Top Prize: Bambu Lab A1 mini",
   "url": "https://www.sentinelhacks.tech/",
   "checked": "2026-12-28"
  },
  "organizer-sf-hacks-2027": {
   "level": "beginner",
-  "levelWhy": "Beginner-friendly; first-timers welcome.",
+  "levelWhy": "Beginner-friendly; first-timers welcome",
   "travel": "none",
   "url": "https://www.sfhacks.io/",
   "checked": "2026-12-28"
@@ -961,7 +961,7 @@
  },
  "organizer-sotonhack-27": {
   "level": "beginner",
-  "levelWhy": "No coding experience needed.",
+  "levelWhy": "No coding experience needed",
   "url": "https://sotonhack.org",
   "checked": "2026-12-28"
  },
@@ -980,7 +980,7 @@
  },
  "organizer-syntaxhacks-2026": {
   "level": "beginner",
-  "levelWhy": "No experience needed; never-coded students can join.",
+  "levelWhy": "No experience needed; never-coded students can join",
   "prizes": "$22,536 in prizes, plus perks",
   "size": 1219,
   "url": "https://www.syntaxhacks.org/",
@@ -994,7 +994,7 @@
  },
  "organizer-techacks-5": {
   "level": "beginner",
-  "levelWhy": "Best First Flight award for crews at their first hackathon.",
+  "levelWhy": "Best First Flight award for crews at their first hackathon",
   "prizes": "₹60K cash + partner prizes",
   "url": "https://www.techacks.tech/",
   "checked": "2026-12-28"
@@ -1027,14 +1027,14 @@
  },
  "organizer-uofthacks-2027": {
   "level": "beginner",
-  "levelWhy": "No coding required; workshops and mentors for newcomers.",
+  "levelWhy": "No coding required; workshops and mentors for newcomers",
   "travel": "none",
   "url": "https://uofthacks.com/?nav=faq",
   "checked": "2026-12-28"
  },
  "organizer-uottahack-9": {
   "level": "beginner",
-  "levelWhy": "Any skill level welcome; first-time hackers supported.",
+  "levelWhy": "Any skill level welcome; first-time hackers supported",
   "travel": "partial",
   "size": 800,
   "url": "https://2027.uottahack.ca/",
@@ -1069,13 +1069,13 @@
  },
  "organizer-wehack-2027": {
   "level": "beginner",
-  "levelWhy": "Never coded is fine; beginner workshops offered.",
+  "levelWhy": "Never coded is fine; beginner workshops offered",
   "url": "https://www.wehackutd.com/",
   "checked": "2026-12-28"
  },
  "organizer-wichacks-2027": {
   "level": "beginner",
-  "levelWhy": "Open to all skill levels, including no programming.",
+  "levelWhy": "Open to all skill levels, including no programming",
   "url": "https://wichacks.io/",
   "checked": "2026-12-28"
  },
@@ -1090,7 +1090,7 @@
  },
  "tn6": {
   "level": "beginner",
-  "levelWhy": "No experience needed; no prior coding experience required.",
+  "levelWhy": "No experience needed; no prior coding experience required",
   "travel": "none",
   "url": "https://itstechnova.org/",
   "checked": "2026-12-28"
