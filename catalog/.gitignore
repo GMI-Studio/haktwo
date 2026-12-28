@@ -1,0 +1,6 @@
+# MLH terms do not allow redistribution. Each user fetches it by refreshing.
+mlh.json
+# Local refresh state.
+*.status
+registry.json
+.*.tmp
