@@ -19,23 +19,25 @@ Topic labels are editorial. Eligibility notes summarize the linked organizers' s
 
 ## Worldwide catalog
 
-`catalog/` ships 154 events with the eight above, checked December 28, 2026. It is a selection, not every hackathon in the world.
+`catalog/` ships 219 events with the eight above, checked December 28, 2026. It is a selection, not every hackathon in the world.
 
 | File | Contents | Basis |
 | --- | --- | --- |
-| `organizer.json` | 145 records | Dates read on the organizer's own page, or on the Harvard page for HSIL hubs |
+| `organizer.json` | 210 records | Dates read on the organizer's own page, or on the Harvard page for HSIL hubs |
 | `globalfeed.json` | 14 listings from [Hack Club Hackathons](https://hackathons.hackclub.com). 13 are also in `organizer.json`, whose facts win | [Public API](https://hackathons.hackclub.com/data). It requires credit to “Hack Club Hackathons” with a link |
 | `links.json` | Application links for four reviewed events | Linked from the organizer's homepage |
-| `mlh.json` | Not shipped, ignored by Git | See below |
+| `mlh.json` | MLH schedule facts, fetched daily on the live site. Never committed, ignored by Git | See Terms |
 
-62 of the 154 are city hubs of one program, the [Harvard HSIL Hackathon](https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/) on April 16–17. Each is a separate place to attend. They are the only listing in 34 of the 52 countries covered. Hubs without a named place (Malaysia) or marked proposed (San Salvador) are left out.
+62 of the 219 are city hubs of one program, the [Harvard HSIL Hackathon](https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/) on April 16–17. Each is a separate place to attend. They are the only listing in 24 of the 68 countries covered. Hubs without a named place (Malaysia) or marked proposed (San Salvador) are left out.
 
-Coverage is strongest in the United States, Canada, the United Kingdom and India. It is thin in Africa, Latin America, the Middle East and Southeast Asia outside those hubs, and after April 2027.
+Six rows are places to join one event, the [nf-core hackathon](https://nf-co.re/events/2027/hackathon-march-2027) on March 15–17, plus a seventh for joining online.
+
+Coverage is strongest in the United States, Canada, the United Kingdom, continental Europe and India. It is thin in Africa, Latin America, the Middle East and Southeast Asia outside the HSIL hubs, and after May 2027. A second search of Asia and Oceania is not included yet.
 
 ### Terms
 
-- **MLH.** Its [terms](https://www.mlh.com/terms) allow personal, non-commercial use and bar redistribution without written consent. MLH helped find organizer pages, but no MLH listing is shipped. A refresh on your own computer can fetch it. A public server must not refresh or serve it without MLH's consent.
-- **Devpost.** Its [terms](https://info.devpost.com/legal/devpost/terms-of-service) bar automated access. No Devpost data is used. VisionHacks and two organizers' application links lead there and were not opened by the link check.
+- **MLH.** Its [terms](https://www.mlh.com/terms) allow personal, non-commercial use and restrict republishing without written consent. MLH has not given consent. The project owner decided on December 28, 2026 to show MLH listings on the public site anyway, as facts only (title, dates, place and format) with a link to MLH's page. They are fetched daily and never committed. No MLH descriptions, logos or artwork are used. To remove them, stop the MLH refresh and delete `mlh.json`.
+- **Devpost.** Its [terms](https://info.devpost.com/legal/devpost/terms-of-service) bar automated access. No Devpost data is used. VisionHacks and four organizers' application links lead there and were not opened by the link check.
 - **Devfolio.** Its robots file refuses bulk collectors, so it is not a source.
 - **Hackathons UK.** Used to find organizer pages, which were then checked.
 
@@ -44,19 +46,25 @@ Coverage is strongest in the United States, Canada, the United Kingdom and India
 | Event | Organizer page, used here | Other source |
 | --- | --- | --- |
 | DiamondHacks | April 3–4 | MLH says April 4–5 |
-| WEHack | April 17–18 | MLH says April 10–11, so a local MLH refresh shows it twice |
+| WEHack | April 17–18 | MLH says April 10–11 |
+| UofTHacks | Listed as UofTHacks 2027 | The homepage says “XIII”, the January 2026 edition. The sign-in portal says “UofTHacks 14” |
+| KI-Hackathon Schleswig-Holstein | Registration closes January 31 | The same page's table says February 11 |
 | Beacon Hacks | Cupertino | Hack Club says Belmont |
 | Mango Hacks | Online | Hack Club says Pleasanton |
 | ESA XR | Online phase, March 1–31 | The April 28–30 finale at ESTEC is by invitation |
 
 ### Left out
 
-- No 2027 dates confirmed on the organizer's page: UofTHacks, QHacks, ElleHacks, LNMHacks, Bitcamp, Code for Change, UGAHacks, HackDuke, RevolutionUC, HackHERS, LA Hacks (“mid-April”), MariHacks (dates to be announced), and SheHacks+ and Ticket to Hack (start date only).
-- Page could not be read: DragonHacks and SpaceBridge (blocked by this network's safety filter), HackKU (rate limited), AstonHack (timed out).
-- MLH Hack Days, which have no organizer page outside MLH.
+- No 2027 dates confirmed on the organizer's page: LNMHacks, Bitcamp, Code for Change, UGAHacks, HackDuke, RevolutionUC, HackHERS, LA Hacks (“mid-April”), and SheHacks+ and Ticket to Hack (start date only).
+- Page could not be read: DragonHacks and SpaceBridge (blocked by this network's safety filter), HackKU (rate limited), AstonHack, Hack Mining in Aachen and Eyes Hackathon in Riyadh (timed out), openBIM Hackathon in Prague (refused).
+- One school or programme only: Sciences Po, PlasticsGO!, Hack TUES, IDI Hackathon, FAU Biotech Bridge, HackITC, AUC with McKinsey, Seton Hall.
+- Applications already closed, with places only for people selected: GreHackathon, Gustave Eiffel European Hackathon, Domov můj, Sphere Milano, SAPCCA Codefest, Cortex Hub Fintech Lab, Caligo Genome Assembly.
+- Five-minute pitch contest, not a hackathon: GREEN CIRC.
+- MLH Hack Days have no organizer page outside MLH, so they appear only through the daily MLH fetch.
 
 ### Limits
 
+- Some events limit who may enter by school, region or age. The eligibility note says so.
 - City, region and time zone are sometimes inferred from the venue. Topics are editorial.
 - A blank application link or cutoff means none was verified. A project submission deadline is never recorded as an application cutoff.
 - Four application links could not be opened without signing in or were rate limited: PolyHacks, HackSaigon, HenHacks and ConUHacks. Each is linked from its organizer's page.
