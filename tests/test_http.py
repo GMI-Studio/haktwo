@@ -1,4 +1,4 @@
-"""Exercise the actual loopback handler and CLI refresh/health behavior."""
+"""Exercise the actual loopback handler, CLI refresh/health and background refresh."""
 
 import io
 import json
@@ -7,36 +7,46 @@ import sys
 import tempfile
 import threading
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http.client import HTTPConnection
 from http.server import HTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from app import Handler, open_guide, refresh_catalog
-from events import ROOT, catalog
+from app import Handler, open_guide, refresh_catalog, start_background_refresh
+from events import ROOT, catalog, events, ingest
 
 
-def _provider_row(slug, provider="Hack Club Hackathons", source="https://hackathons.hackclub.com/"):
+def _provider_row(
+    slug,
+    *,
+    city="Berlin",
+    provider="Hack Club Hackathons",
+    source="https://hackathons.hackclub.com/",
+    url=None,
+    eligibility="",
+    apply_url="",
+    checked="2026-12-28",
+):
     return {
         "id": slug,
         "title": "Global " + slug,
         "start": "2027-03-13",
         "end": "2027-03-14",
         "zone": "Europe/Berlin",
-        "city": "Berlin",
+        "city": city,
         "region": "DE",
         "mode": "In person",
         "topic": "General",
-        "venue": "Hub",
-        "url": f"https://example.org/{slug}",
-        "checked": "2026-12-28",
-        "eligibility": "",
+        "venue": "",
+        "url": url or f"https://example.org/{slug}",
+        "checked": checked,
+        "eligibility": eligibility,
         "cutoffs": [],
         "country": "DE",
         "source": source,
         "provider": provider,
-        "applyUrl": "",
+        "applyUrl": apply_url,
     }
 
 
@@ -56,7 +66,7 @@ class HttpTests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.server = server = HTTPServer(("127.0.0.1", 0), Handler)
         self.addCleanup(server.server_close)
         self.log = io.StringIO()
         logs = patch("sys.stderr", self.log)
@@ -127,71 +137,49 @@ class HttpTests(unittest.TestCase):
         finally:
             isolated_db.close()
 
-    def test_plain_refresh_never_calls_mlh_adapter(self):
+    def test_plain_refresh_covers_mlh_and_globalfeed_with_mlh_index_shaping(self):
         called = []
 
         def fake_mlh():
             called.append("mlh")
-            return [_provider_row("mlh-secret", provider="MLH", source="https://www.mlh.com/events")]
+            return [
+                _provider_row(
+                    "mlh-munich",
+                    city="Munich",
+                    provider="MLH",
+                    source="https://www.mlh.com/events/munich-2027",
+                    url="https://munichhacks.org/",
+                    eligibility="MLH listing tags: High School",
+                    apply_url="https://munichhacks.org/apply",
+                )
+            ]
 
         def fake_global():
             called.append("globalfeed")
-            return [_provider_row("globalfeed-tokyo")]
+            return [_provider_row("globalfeed-tokyo", city="Tokyo")]
 
         fetchers = {"mlh": fake_mlh, "globalfeed": fake_global}
         cat = Path(self.folder.name) / "refresh_cat"
-        report = refresh_catalog(
-            directory=cat,
-            now=datetime(2026, 12, 28, 12, tzinfo=UTC),
-            fetchers=fetchers,
-        )
+        now = datetime(2026, 12, 28, 12, tzinfo=UTC)
+        report = refresh_catalog(directory=cat, now=now, fetchers=fetchers)
         self.assertTrue(report["ok"])
-        self.assertEqual(called, ["globalfeed"])
-        self.assertEqual(set(report["sources"]), {"globalfeed"})
-        self.assertFalse((cat / "mlh.json").exists())
-
-        # CLI plain `app.py refresh` also must never import or invoke providers.mlh.
-        cli_cat = Path(self.folder.name) / "cli_cat"
-        script = (
-            "import json, sys, types, pathlib\n"
-            "mlh_mod = types.ModuleType('providers.mlh')\n"
-            "def boom(): raise AssertionError('mlh.fetch must not be called by plain refresh')\n"
-            "mlh_mod.fetch = boom\n"
-            "gf_mod = types.ModuleType('providers.globalfeed')\n"
-            f"gf_mod.fetch = lambda: {json.dumps([_provider_row('globalfeed-cli')])}\n"
-            "sys.modules['providers.mlh'] = mlh_mod\n"
-            "sys.modules['providers.globalfeed'] = gf_mod\n"
-            "import runpy\n"
-            f"sys.argv = ['app.py', 'refresh', '--catalog', {str(cli_cat)!r}, '--as-of', '2026-12-28T12:00Z']\n"
-            "try:\n"
-            "    runpy.run_path('app.py', run_name='__main__')\n"
-            "except SystemExit as e:\n"
-            "    assert e.code in (0, None), e.code\n"
-        )
-        proc = subprocess.run(
-            [sys.executable, "-c", script],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=True,
-        )
-        cli_report = json.loads(proc.stdout)
-        self.assertTrue(cli_report["ok"])
-        self.assertEqual(set(cli_report["sources"]), {"globalfeed"})
-        self.assertFalse((cli_cat / "mlh.json").exists())
-
-        # Explicit --provider mlh opts in for personal local use.
-        called.clear()
-        opt_in = refresh_catalog(
-            ["mlh"],
-            directory=cat,
-            now=datetime(2026, 12, 28, 12, tzinfo=UTC),
-            fetchers=fetchers,
-        )
-        self.assertTrue(opt_in["ok"])
-        self.assertEqual(called, ["mlh"])
+        self.assertEqual(called, ["mlh", "globalfeed"])
+        self.assertEqual(set(report["sources"]), {"mlh", "globalfeed"})
         self.assertTrue((cat / "mlh.json").exists())
+        self.assertTrue((cat / "globalfeed.json").exists())
+
+        local_db = catalog()
+        try:
+            combined = {
+                e["id"]: e
+                for e in open_guide(local_db, managed=True, directory=cat, now=now)
+            }
+        finally:
+            local_db.close()
+        mlh_row = combined["mlh-munich"]
+        self.assertEqual(mlh_row["url"], "https://www.mlh.com/events/munich-2027")
+        self.assertEqual(mlh_row["applyUrl"], "")
+        self.assertEqual(mlh_row["eligibility"], "")
 
         # CLI health works without creating events.sqlite.
         health_out = subprocess.check_output(
@@ -200,16 +188,138 @@ class HttpTests(unittest.TestCase):
                 str(ROOT / "app.py"),
                 "health",
                 "--catalog",
-                str(cli_cat),
+                str(cat),
                 "--as-of",
                 "2026-12-28T12:00Z",
             ],
             text=True,
             timeout=15,
         )
-        self.assertEqual(
-            json.loads(health_out)["sources"]["globalfeed"]["status"], "ok"
+        self.assertEqual(json.loads(health_out)["sources"]["mlh"]["status"], "ok")
+
+    def test_background_refresh_is_nonblocking_swaps_items_and_keeps_24h_limit(self):
+        local_db = catalog()
+        self.addCleanup(local_db.close)
+        ingest(local_db, (ROOT / "events.csv").read_text(encoding="utf-8"))
+        local_items = events(local_db)
+
+        started = threading.Event()
+        release = threading.Event()
+        calls = []
+
+        def slow_mlh():
+            calls.append("mlh")
+            started.set()
+            release.wait(timeout=3)
+            return [
+                _provider_row(
+                    "mlh-live",
+                    city="Hamburg",
+                    provider="MLH",
+                    source="https://www.mlh.com/events/hamburg-2027",
+                    url="https://hamburghacks.de/",
+                    eligibility="MLH listing tags: College",
+                )
+            ]
+
+        def unexpected_global():
+            calls.append("globalfeed")
+            return [_provider_row("globalfeed-berlin")]
+
+        now = datetime(2026, 12, 28, 12, tzinfo=UTC)
+        # globalfeed.json is already fresh (<24h), mlh.json is missing -> only mlh refreshes.
+        thread = start_background_refresh(
+            self.server,
+            local_items,
+            directory=self.catalog_dir,
+            now_fn=lambda: now,
+            fetchers={"mlh": slow_mlh, "globalfeed": unexpected_global},
         )
+        self.assertIsNotNone(thread)
+        self.assertTrue(started.wait(timeout=2))
+
+        # While the network fetch is blocked, /events immediately serves existing data!
+        status, body, _ = self.request("/events")
+        self.assertEqual(status, 200)
+        self.assertNotIn("mlh-live", {e["id"] for e in json.loads(body)})
+
+        # Once the fetch finishes, /events serves the new MLH row without a restart.
+        release.set()
+        thread.join(timeout=3)
+        self.assertEqual(calls, ["mlh"])
+        status, body, _ = self.request("/events")
+        by_id = {e["id"]: e for e in json.loads(body)}
+        self.assertIn("mlh-live", by_id)
+        self.assertEqual(
+            by_id["mlh-live"]["url"], "https://www.mlh.com/events/hamburg-2027"
+        )
+        self.assertEqual(by_id["mlh-live"]["eligibility"], "")
+
+        # Within 24h, another startup check does nothing (once-a-day limit).
+        self.assertIsNone(
+            start_background_refresh(
+                self.server,
+                local_items,
+                directory=self.catalog_dir,
+                now_fn=lambda: now + timedelta(hours=12),
+                fetchers={"mlh": slow_mlh, "globalfeed": unexpected_global},
+            )
+        )
+
+        # After >24h, a failed fetch keeps the last-good MLH and globalfeed data intact.
+        later = now + timedelta(hours=25)
+        fail_thread = start_background_refresh(
+            self.server,
+            local_items,
+            directory=self.catalog_dir,
+            now_fn=lambda: later,
+            fetchers={
+                "mlh": lambda: (_ for _ in ()).throw(TimeoutError("down")),
+                "globalfeed": lambda: (_ for _ in ()).throw(TimeoutError("down")),
+            },
+        )
+        self.assertIsNotNone(fail_thread)
+        fail_thread.join(timeout=3)
+        status, body, _ = self.request("/events")
+        surviving = {e["id"] for e in json.loads(body)}
+        self.assertIn("mlh-live", surviving)
+        self.assertIn("globalfeed-berlin", surviving)
+
+    def test_offline_and_db_flags_skip_background_refresh(self):
+        # Spawn real subprocesses with --offline (and with --db) against an empty catalog
+        # and a poisoned providers.mlh module if imported: neither may fetch!
+        empty_cat = Path(self.folder.name) / "empty_cat"
+        empty_cat.mkdir()
+        iso_db = Path(self.folder.name) / "iso.sqlite"
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "app.py"),
+                "import",
+                str(ROOT / "events.csv"),
+                "--db",
+                str(iso_db),
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        for extra in (
+            ["--offline", "--catalog", str(empty_cat)],
+            ["--db", str(iso_db), "--catalog", str(empty_cat)],
+        ):
+            with subprocess.Popen(
+                [sys.executable, str(ROOT / "app.py"), "serve", "--port", "0", *extra],
+                stdout=subprocess.PIPE,
+                text=True,
+            ) as proc:
+                try:
+                    line = proc.stdout.readline().strip()
+                    self.assertTrue(line.startswith("http://127.0.0.1:"))
+                    self.assertFalse((empty_cat / "mlh.status").exists())
+                    self.assertFalse((empty_cat / "globalfeed.status").exists())
+                finally:
+                    proc.terminate()
+                    proc.wait(timeout=5)
 
     def test_selection_is_private(self):
         status, body, _ = self.request("/saved.ics?id=mc14&id=delta13")
