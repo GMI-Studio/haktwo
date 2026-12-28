@@ -306,6 +306,19 @@ def _listing(event):
     return {"provider": event["provider"], "source": event["source"]}
 
 
+def _mlh_listing_url(url, source):
+    host = (urlsplit(url).hostname or "").casefold()
+    if host in {"mlh.com", "www.mlh.com", "events.mlh.io"} or host.endswith(
+        (".mlh.com", ".mlh.io")
+    ):
+        return url
+    return source
+
+
+def _strip_mlh_tags(text):
+    return "" if text.startswith("MLH listing tags") else text
+
+
 def _group(local_events, reviewed, rows, now):
     """Put listings of one event together. Reviewed records are never combined."""
     groups = [{"kind": "local", "members": [_local(e)]} for e in local_events]
@@ -384,11 +397,24 @@ def _merge(local_events, reviewed, rows, registry, links, now):
         first = members[0]
         event = dict(first, id=canonical)
         if kind == "provider":
+            if event["provider"] == "MLH":
+                event["eligibility"] = _strip_mlh_tags(event["eligibility"])
             for other in members[1:]:
-                for name in ("venue", "eligibility", "country", "applyUrl"):
-                    event[name] = event[name] or other[name]
+                other_elig = (
+                    _strip_mlh_tags(other["eligibility"])
+                    if other["provider"] == "MLH"
+                    else other["eligibility"]
+                )
+                event["venue"] = event["venue"] or other["venue"]
+                event["eligibility"] = event["eligibility"] or other_elig
+                event["country"] = event["country"] or other["country"]
+                if event["provider"] != "MLH":
+                    event["applyUrl"] = event["applyUrl"] or other["applyUrl"]
             # The most recently checked application evidence wins.
             event["cutoffs"] = max(members, key=_evidence)["cutoffs"]
+            if event["provider"] == "MLH":
+                event["url"] = _mlh_listing_url(event["url"], event["source"])
+                event["applyUrl"] = ""
         else:
             event["applyUrl"] = links.get(canonical, event["applyUrl"])
 

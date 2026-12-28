@@ -5,7 +5,8 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    HAKTWO_BIND=0.0.0.0:8790
+    HAKTWO_BIND=0.0.0.0:8790 \
+    HAKTWO_CATALOG=/srv/haktwo/data/catalog
 
 COPY ops/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
@@ -16,6 +17,7 @@ WORKDIR /srv/haktwo
 COPY *.py ./
 COPY static ./static
 COPY providers ./providers
+COPY catalog ./catalog
 COPY events.csv ./
 COPY ops/gunicorn.conf.py ops/gunicorn.conf.py
 

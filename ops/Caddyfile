@@ -17,9 +17,9 @@
 	# /events and the static assets are identical for every visitor.
 	# /plan, /saved.ics and /cutoffs.ics encode the caller's saved
 	# selection in the query string, so they must stay private.
-	@catalog path /events /features /archive
+	@catalog path /events /features /archive /catalog-health
 	header @catalog Cache-Control "public, max-age=60, stale-while-revalidate=300"
-	@assets path /main.js /main.css
+	@assets path /main.js /main.css /skyline.js /match.js
 	header @assets Cache-Control "public, max-age=3600"
 	@private path /plan /saved.ics /cutoffs.ics
 	header @private Cache-Control "no-store"

@@ -32,6 +32,12 @@ mkdir -p backups
 docker run --rm -v "$DATA_VOLUME":/data -v "$PWD/backups":/out busybox \
     sh -c 'cp /data/events.sqlite /out/pre-deploy-'"$STAMP"'.sqlite 2>/dev/null || true'
 
+echo "== refresh catalog before first start"
+docker run --rm \
+    -v "$DATA_VOLUME":/srv/haktwo/data \
+    "$IMAGE" \
+    sh -c 'mkdir -p /srv/haktwo/data/catalog && cp -f /srv/haktwo/catalog/*.json /srv/haktwo/data/catalog/ 2>/dev/null || true; python3 app.py refresh || true'
+
 echo "== roll container"
 docker rename haktwo haktwo-previous 2>/dev/null || true
 docker rm -f haktwo-new 2>/dev/null || true

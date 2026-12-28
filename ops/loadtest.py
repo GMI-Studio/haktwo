@@ -109,10 +109,13 @@ def build_plan(host, port, seed):
         cutoff_ids = []
     selection = "&".join(f"id={i}" for i in picked)
     routes = [
-        ("/events", 40),
-        ("/", 20),
-        ("/main.js", 10),
-        ("/main.css", 5),
+        ("/events", 35),
+        ("/", 15),
+        ("/main.js", 8),
+        ("/skyline.js", 5),
+        ("/match.js", 4),
+        ("/main.css", 4),
+        ("/catalog-health", 4),
         (f"/plan?{selection}&hours=48", 10),
         (f"/saved.ics?{selection}", 10),
     ]

@@ -98,6 +98,9 @@ def main():
 
     probe.check("front page /", "/", budget_ms=args.budget_ms)
     probe.check("static /main.js", "/main.js", budget_ms=args.budget_ms)
+    probe.check("static /skyline.js", "/skyline.js", budget_ms=args.budget_ms)
+    probe.check("static /match.js", "/match.js", budget_ms=args.budget_ms)
+    probe.check("health /catalog-health", "/catalog-health", budget_ms=args.budget_ms)
     status, headers, body = probe.check("catalog /events", "/events",
                                         budget_ms=args.budget_ms)
     rows = []

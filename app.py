@@ -5,29 +5,39 @@ import csv
 import json
 import os
 import sys
+import threading
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 import world
-from events import ROOT, catalog, cutoff_ical, events, ical, ingest, revise
-from planner import application, decide
+from events import ROOT, catalog, events, ingest, revise
+from planner import application
+from service import (
+    CSP,
+    DEFAULT_REFRESH,
+    REFRESH_MAX_AGE,
+    STATIC_FILES,
+    render_selection,
+    select_rows,
+    stale_providers,
+)
 from source_feed import snapshot, sync
 
 DEFAULT_DB = "events.sqlite"
-# Public automated/default refresh excludes personal-only adapters such as mlh.
-DEFAULT_REFRESH = ("globalfeed",)
-MAX_QUERY_BYTES = 8192
-MAX_QUERY_FIELDS = 128
-MAX_SELECTION_IDS = 100
-STATIC_FILES = {
-    "/": ("index.html", "text/html"),
-    "/main.js": ("main.js", "text/javascript"),
-    "/main.css": ("main.css", "text/css"),
-    "/match.js": ("match.js", "text/javascript"),
-    "/skyline.js": ("skyline.js", "text/javascript"),
-}
+
+__all__ = [
+    "DEFAULT_DB",
+    "DEFAULT_REFRESH",
+    "Handler",
+    "instant",
+    "open_guide",
+    "read",
+    "refresh_catalog",
+    "select_rows",
+    "start_background_refresh",
+]
 
 
 def instant(text):
@@ -47,8 +57,7 @@ def read(path):
         return src.read(500001).decode("utf-8-sig"), path.suffix.lower() == ".json"
 
 
-def open_guide(db, managed, *, directory=None, now=None):
-    """Load the catalog to serve. Only the default one follows bundled updates."""
+def _load_local(db, managed):
     bundled = (ROOT / "events.csv").read_text(encoding="utf-8")
     if not events(db):
         ingest(db, bundled)
@@ -57,7 +66,12 @@ def open_guide(db, managed, *, directory=None, now=None):
             revise(db, bundled, apply=True)
         except ValueError as err:
             print(f"Bundled updates skipped. {err}", file=sys.stderr)
-    local = events(db)
+    return events(db)
+
+
+def open_guide(db, managed, *, directory=None, now=None):
+    """Load the catalog to serve. Only the default one follows bundled updates."""
+    local = _load_local(db, managed)
     if managed or directory is not None:
         return world.combine(local, directory=directory or world.DIRECTORY, now=now)
     return local
@@ -71,28 +85,40 @@ def refresh_catalog(
     now=None,
     fetchers=None,
 ):
-    """Refresh selected providers. Omitting providers refreshes globalfeed only."""
+    """Refresh selected providers (defaults to all world.ADAPTERS)."""
     names = list(providers) if providers else list(DEFAULT_REFRESH)
     return world.refresh(
         names, directory=directory, force=force, now=now, fetchers=fetchers
     )
 
 
-def select_rows(items, query):
-    """Parse and bound ?id=... query selections. Raise ValueError when invalid."""
-    if len(query) > MAX_QUERY_BYTES:
-        raise ValueError("Query string too large")
-    args = parse_qs(query, max_num_fields=MAX_QUERY_FIELDS)
-    raw_ids = args.get("id", [])
-    if not 1 <= len(raw_ids) <= MAX_SELECTION_IDS:
-        raise ValueError("Invalid selection size")
-    ids = set(raw_ids)
-    if any(not 1 <= len(i) <= 60 for i in ids):
-        raise ValueError("Invalid event ID")
-    rows = [e for e in items if e["id"] in ids]
-    if len(rows) != len(ids):
-        raise ValueError("Unknown event ID")
-    return rows, args
+def start_background_refresh(
+    server,
+    local_events,
+    *,
+    directory=world.DIRECTORY,
+    now_fn=None,
+    fetchers=None,
+    max_age=REFRESH_MAX_AGE,
+):
+    """Non-blockingly refresh missing or >24h feeds and swap server.items in place."""
+    clock = now_fn or (lambda: getattr(server, "as_of", None) or datetime.now(UTC))
+    due = stale_providers(directory=directory, now=clock(), max_age=max_age)
+    if not due:
+        return None
+
+    def job():
+        try:
+            world.refresh(due, directory=directory, now=clock(), fetchers=fetchers)
+            server.items = world.combine(
+                local_events, directory=directory, now=clock()
+            )
+        except Exception as err:  # Keep serving last-good items on any failure.
+            print(f"Background refresh skipped. {err}", file=sys.stderr)
+
+    thread = threading.Thread(target=job, name="haktwo-refresh", daemon=True)
+    thread.start()
+    return thread
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -156,6 +182,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self._local():
             return self.send_error(403)
         url = urlsplit(self.path)
+        filename = None
         if url.path in STATIC_FILES:
             file, mime = STATIC_FILES[url.path]
             body = (ROOT / "static" / file).read_bytes()
@@ -175,22 +202,9 @@ class Handler(BaseHTTPRequestHandler):
             mime = "application/json"
         elif url.path in ("/saved.ics", "/cutoffs.ics", "/plan"):
             try:
-                rows, args = select_rows(self.server.items, url.query)
-                if url.path == "/plan":
-                    pin = args.get("pin", [""])[0]
-                    hours_raw = args.get("hours", ["0"])[0]
-                    if len(pin) > 60 or len(hours_raw) > 6:
-                        raise ValueError("Invalid plan parameter")
-                    plan = decide(rows, self._now(), pin, int(hours_raw))
-                    body = json.dumps(plan).encode()
-                    mime = "application/json"
-                else:
-                    body = (
-                        ical(rows)
-                        if url.path == "/saved.ics"
-                        else cutoff_ical(rows, self._now())
-                    )
-                    mime = "text/calendar"
+                body, mime, filename = render_selection(
+                    url.path, self.server.items, url.query, self._now()
+                )
             except ValueError:
                 return self.send_error(400)
         else:
@@ -198,15 +212,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header(
-            "Content-Security-Policy",
-            "default-src 'self'; frame-ancestors 'none'; img-src 'self' data:",
-        )
+        self.send_header("Content-Security-Policy", CSP)
         self.send_header("Cache-Control", "no-store")
-        if mime == "text/calendar":
-            name = "haktwo" if url.path == "/saved.ics" else "haktwo-cutoffs"
+        if filename:
             self.send_header(
-                "Content-Disposition", f'attachment; filename="{name}.ics"'
+                "Content-Disposition", f'attachment; filename="{filename}"'
             )
         self.end_headers()
         self.wfile.write(body)
@@ -236,12 +246,17 @@ if __name__ == "__main__":
         "--provider",
         action="append",
         choices=world.ADAPTERS,
-        help="Provider to refresh (default: globalfeed; pass --provider mlh for personal local use)",
+        help="Provider to refresh (default: all configured providers)",
     )
     cli.add_argument(
         "--force",
         action="store_true",
         help="Accept an older or smaller provider feed during refresh",
+    )
+    cli.add_argument(
+        "--offline",
+        action="store_true",
+        help="Do not refresh missing or stale feeds in the background on startup",
     )
     cli.add_argument(
         "--apply", action="store_true", help="Write the changes shown by update"
@@ -318,11 +333,12 @@ if __name__ == "__main__":
         elif args.action == "list":
             print(json.dumps(events(db), indent=2))
         else:
-            items = open_guide(
-                db,
-                managed=args.db is None,
-                directory=args.catalog,
-                now=args.as_of,
+            managed = args.db is None
+            local_items = _load_local(db, managed)
+            items = (
+                world.combine(local_items, directory=catalog_dir, now=args.as_of)
+                if (managed or args.catalog is not None)
+                else local_items
             )
             with HTTPServer(("127.0.0.1", args.port), Handler) as httpd:
                 httpd.index = index
@@ -330,6 +346,10 @@ if __name__ == "__main__":
                 httpd.items = items
                 httpd.as_of = args.as_of
                 httpd.catalog_dir = catalog_dir
+                if managed and not args.offline:
+                    start_background_refresh(
+                        httpd, local_items, directory=catalog_dir
+                    )
                 print(f"http://127.0.0.1:{httpd.server_port}", flush=True)
                 httpd.serve_forever()
     except (ValueError, csv.Error, OSError, RecursionError) as exc:
