@@ -43,7 +43,11 @@ def journey(b, width, height, record=False):
 
     past()
     expect(p.locator(".pick")).to_have_count(8)
-    expect(p.locator(".pick .thumbnail canvas")).to_have_count(8)
+    expect(p.locator(".pick").first).to_contain_text("HackIllinois")
+    capture("")
+    p.locator("#filtersBtn").click()
+    p.locator("#sort").select_option("date")
+    p.locator("#filtersBtn").click()
     p.locator(".pick").first.press("ArrowDown")
     expect(p.locator(".pick").nth(1)).to_be_focused()
     if small:
@@ -55,27 +59,26 @@ def journey(b, width, height, record=False):
     if not small:
         expect(p.locator("#detail h3")).to_contain_text("Hack Canada")
     p.locator(".pick").first.blur()
-    capture("")
     rest(2000)
     for i in (0, 1, 2):
         p.locator("#list .save").nth(i).click()
         rest(1100)
-    expect(p.locator("#notice")).to_contain_text("overlap")
+    expect(p.locator("#notice")).to_contain_text("clash")
     p.locator("#saved").click()
     if p.locator(".pick").count() < 3:
         past()
-    expect(p.locator("#planExport")).to_contain_text("2 events")
+    expect(p.locator("#planExport")).to_contain_text("2 hackathons")
     rest()
     p.locator("#pin").select_option("delta13")
     expect(p.locator(".excluded")).to_contain_text("Hack Canada")
     capture("-saved")
     rest(2100)
     p.locator("#gap").select_option("168")
-    expect(p.locator("#planExport")).to_contain_text("1 event")
+    expect(p.locator("#planExport")).to_contain_text("1 hackathon")
     expect(p.locator("#list")).to_contain_text("Too close")
     rest(2100)
     p.locator("#gap").select_option("48")
-    expect(p.locator("#planExport")).to_contain_text("2 events")
+    expect(p.locator("#planExport")).to_contain_text("2 hackathons")
     rest()
     with p.expect_download() as download:
         p.locator("#planExport").click()
@@ -99,13 +102,13 @@ def journey(b, width, height, record=False):
             past()
         expect(p.locator("#pin")).to_have_value("delta13")
         expect(p.locator("#gap")).to_have_value("48")
-        expect(p.locator("#planExport")).to_contain_text("2 events")
+        expect(p.locator("#planExport")).to_contain_text("2 hackathons")
         p.locator("#browse").click()
     past()
     p.locator("#search").press_sequentially("montreal", delay=130 if record else 0)
     expect(p.locator(".pick")).to_have_count(2)
     rest()
-    p.locator(".pick").last.click()
+    p.locator(".pick").filter(has_text="ConUHacks").click()
     scope = "#sheet" if small else "#detail"
     expect(p.locator(scope + " h3")).to_have_text("ConUHacks XI")
     expect(p.locator(scope + " a").first).to_have_attribute(
@@ -130,7 +133,7 @@ def journey(b, width, height, record=False):
     p.locator("#region").select_option(label="Hamilton")
     expect(p.locator(".pick")).to_have_count(1)
     p.locator("#search").fill("unknown")
-    expect(p.locator(".empty")).to_be_visible()
+    expect(p.locator("#list .empty")).to_be_visible()
     p.locator("#clear").click()
     past()
     p.locator("#sort").select_option("az")
@@ -144,6 +147,34 @@ def journey(b, width, height, record=False):
         expect(p.locator("#mobile")).to_be_hidden()
         expect(p.locator(".pick")).to_have_count(2)
         expect(p.locator("#notice")).to_be_empty()
+    p.locator("#browse").click()
+    p.locator('#application [data-value="possible"]').click()
+    expect(p.locator("#list .pick")).to_have_count(2)
+    for slug in ("illinois27", "makeuoft27"):
+        p.locator(f'#list .save[data-id="{slug}"]').click()
+    p.locator("#saved").click()
+    expect(p.locator("#apply .applyPick")).to_have_count(2)
+    with p.expect_download() as download:
+        p.locator("#cutoffExport").click()
+    deadlines = download.value.path().read_bytes()
+    assert deadlines.count(b"BEGIN:VEVENT") == 3
+    assert b"DTSTART;VALUE=DATE:20270115" in deadlines
+    assert b"DTSTART;VALUE=DATE:20270129" in deadlines
+    assert b"DTSTART:20270122T045900Z" in deadlines
+    p.get_by_role("button", name="Applied: HackIllinois 2027").click()
+    expect(p.locator("#apply .applyPick")).to_have_count(1)
+    expect(p.locator("#apply")).to_contain_text("MakeUofT")
+    p.reload()
+    p.locator("#saved").click()
+    expect(p.locator("#apply .applyPick")).to_have_count(1)
+    p.locator('#list [data-id="illinois27"] .pick').click()
+    expect(p.locator(scope)).to_contain_text("Regular")
+    expect(p.locator(scope)).to_contain_text("Priority")
+    p.locator(scope + ' [data-mark="applied"]').click()
+    if small:
+        p.keyboard.press("Escape")
+    expect(p.locator("#apply .applyPick")).to_have_count(2)
+    check()
     p.locator("#archive").click()
     check()
     if p.locator(".archiveRow").count():
@@ -154,7 +185,7 @@ def journey(b, width, height, record=False):
         p.locator(".archiveRow button").click()
         expect(p.locator(".pick")).to_have_count(1)
         p.locator(".pick").first.click()
-        expect(p.locator(scope)).to_contain_text("2027-01-29")
+        expect(p.locator(scope)).to_contain_text("Jan 29")
         expect(p.locator(scope)).to_contain_text("2026")
         if small:
             p.keyboard.press("Escape")

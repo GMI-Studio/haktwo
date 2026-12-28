@@ -1,6 +1,6 @@
 # Event provenance
 
-Each row is a manual transcription of basic event facts from the organizer pages below, checked December 28, 2026. The [MLH season guide](https://www.mlh.com/seasons/2027/events/) assisted the first discovery and location checks. No organizer descriptions, logos, applicant records or page assets were copied. The skyline illustrations are original procedural prints. They are not geographic maps.
+Each row is a manual transcription of basic event facts from the organizer pages below, checked December 28, 2026. The [MLH season guide](https://www.mlh.com/seasons/2027/events/) assisted the first discovery and location checks. No organizer descriptions, logos, applicant records or page assets were copied.
 
 Event dates say when you can attend. Application cutoffs say whether you can still apply. They are recorded separately.
 

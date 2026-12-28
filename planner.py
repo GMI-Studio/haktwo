@@ -65,6 +65,12 @@ def _window(cutoff, now):
         for k in ("opensFrom", "opensTo", "closesFrom", "closesTo")
     )
     if closes_to is None:
+        # A dated organizer notice can establish closure without a timestamp.
+        if (
+            cutoff.get("status") == "closed"
+            and cutoff["checked"] <= now.date().isoformat()
+        ):
+            return "closed"
         return "unknown"
     if now >= closes_to:
         return "closed"
@@ -84,7 +90,7 @@ def application(event, now):
 
     def preference(c):
         state = windows[c["id"]]
-        closes = None if state == "unknown" else datetime.fromisoformat(c["closesTo"])
+        closes = c["closesTo"] or ""
         return RANK[state], closes, c["id"]
 
     best = min(cutoffs, key=preference, default=None)

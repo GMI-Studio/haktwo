@@ -281,7 +281,7 @@ function detail(el, e) {
   add(when, "span", "Hackathon ");
   add(when, "b", range(e) + ", " + e.end.slice(0, 4));
   const actions = add(el, "div", "", "actions");
-  external(actions, "Event site ↗", e.url).className = "cta";
+  external(actions, "Organizer ↗", e.url).className = "cta";
   const download = add(actions, "a", "Add dates ↓", "control");
   download.href = ics([e.id]);
   download.download = "";
@@ -448,7 +448,7 @@ function drawRow(e, firstYear) {
   const apply = add(pick, "span", "", "apply");
   summary(apply, e);
   if (saved.has(e.id) && marks[e.id])
-    add(apply, "span", "You " + marks[e.id] + " this", "gap");
+    add(apply, "span", marks[e.id] === "applied" ? "Applied" : "Skipped", "gap");
   pick.onkeydown = (event) => {
     const byKey = {
       ArrowDown: row.nextElementSibling,
@@ -514,7 +514,7 @@ function render() {
     (e) => !week || (e.start <= plus(week, 6) && e.end >= week),
   );
   const cutoff = (e) =>
-    (possible(applicationOf(e).state) && nextWindow(e)?.closesFrom) || "9999";
+    (possible(applicationOf(e).state) && nextWindow(e)?.closesFrom) || (bucket(e) === "closed" ? "9999" : "9998");
   if ($("sort").value === "cutoff")
     shown.sort((a, b) => cutoff(a).localeCompare(cutoff(b)));
   if ($("sort").value === "az")
@@ -526,7 +526,7 @@ function render() {
     : count(shown.length);
   $("filtersBtn").classList.toggle(
     "filtered",
-    $("past").checked || $("sort").value !== "date",
+    $("past").checked || $("sort").value !== "cutoff",
   );
   const inView = (e) => shown.includes(e) || (view && shortlist.includes(e));
   let selected = items.find((e) => e.id === chosen);
@@ -556,7 +556,7 @@ function reset() {
   $("search").value = "";
   $("region").value = "";
   $("mode").value = "";
-  $("sort").value = "date";
+  $("sort").value = "cutoff";
   $("past").checked = false;
   wanted = "";
   week = "";

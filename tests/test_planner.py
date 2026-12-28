@@ -206,3 +206,13 @@ class Decisions(TestCase):
         self.assertEqual(self.state(gone, opening_only)["state"], "unknown")
         events = [hackathon("a", 1, 2), hackathon("b", 3, 4, gone)]
         self.assertEqual(decide(events, NOW)["applyOrder"], [])
+
+    def test_organizer_closed_without_a_timestamp(self):
+        notice = dict(cutoff("hacker"), status="closed", checked="2026-12-20")
+        event = hackathon("a", 1, 2, notice)
+        earlier = datetime(2026, 12, 19, tzinfo=UTC)
+        self.assertEqual(application(event, earlier)["state"], "unknown")
+        result = decide([event], datetime(2026, 12, 28, tzinfo=UTC))
+        self.assertEqual(result["applications"]["a"]["state"], "closed")
+        self.assertEqual(result["applyOrder"], [])
+        self.assertEqual(result["keep"], ["a"])

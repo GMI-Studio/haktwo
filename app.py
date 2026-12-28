@@ -241,7 +241,7 @@ if __name__ == "__main__":
                 httpd.db = db
                 httpd.items = items
                 httpd.as_of = args.as_of
-                print(f"http://127.0.0.1:{args.port}", flush=True)
+                print(f"http://127.0.0.1:{httpd.server_port}", flush=True)
                 httpd.serve_forever()
     except (ValueError, csv.Error, OSError, RecursionError) as exc:
         cli.error(str(exc))

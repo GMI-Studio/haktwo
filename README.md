@@ -12,7 +12,7 @@ Python 3.12 on macOS or Linux with system IANA time zone data. No runtime packag
 
 **Can I still apply?** Each hackathon lists every published application window with its time, zone, source and date checked. A priority window can close while the regular one is still ahead. If the organizer gives no time or zone, Haktwo says so and warns that it may have closed for as long as that is possible. If nothing is published, the cutoff is unknown. It never assumes midnight, a zone or that applications are open.
 
-**Can I go?** Save Hack Canada, DeltaHacks and McHacks. In **Saved**, choose **DeltaHacks** as the one you must attend. Hack Canada falls out of the weekend plan because the dates overlap, but stays under **Apply next** while its cutoff allows. Select a seven-day break and McHacks falls out too.
+**Can I go?** Save Hack Canada, DeltaHacks and McHacks. In **Saved**, choose **DeltaHacks** as the one you must attend. Hack Canada falls out of the weekend plan because the dates overlap, but remains saved. Hack Canada says hacker applications have closed without giving an exact cutoff. Select a seven-day break and McHacks falls out too.
 
 Export the hackathons in your plan, everything saved, or the application cutoffs as a separate calendar. Saves, priority and gap stay in this browser across reloads and catalog corrections.
 
@@ -63,5 +63,7 @@ That example is not a real deadline. Leave `zone` empty unless the organizer sta
 ## Verify
 
 Run `python3 -m unittest discover -s tests -v`. With Chrome, Playwright 1.66.0 and the default server running, use `python3 tests/browser.py` or add `--record` for the walkthrough. `python3 app.py --as-of 2027-01-05T12:00Z` fixes the clock for a repeatable check. Only `--capture` replaces the documentation screenshots. The browser journey exercises four widths, including conflict detection, reload, calendar download, filtering and the mobile detail sheet.
+
+Run `python3 tests/browser_correction.py` to verify that a saved McHacks entry survives a reviewed cutoff correction. It uses a temporary catalog and starts its own server.
 
 Each record shows when it was last checked. Recheck before travel or publication. The proposed MIT license covers original code and artwork. No organizer endorsement or rights to third-party brands or sites are implied.

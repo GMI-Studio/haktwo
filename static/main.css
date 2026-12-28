@@ -688,12 +688,12 @@ footer {
     padding-bottom: 8px;
   }
   nav {
-    width: 100%;
-    justify-content: space-between;
+    flex: 1;
+    justify-content: flex-end;
   }
   nav button {
     min-height: 40px;
-    padding: 0 11px;
+    padding: 0 8px;
     font-size: 13px;
   }
   .heading {
@@ -806,4 +806,19 @@ footer {
   .apply .status b {
     white-space: normal;
   }
+}
+
+@media (max-width: 680px) {
+  .segments button::after { display: none; }
+  .segments button { padding: 0 5px; font-size: 12px; }
+  .segments { flex-wrap: nowrap; }
+  .segments button[data-value="possible"] { white-space: normal; }
+  .brand { font-size: 20px; gap: 5px; }
+  .brand svg { width: 18px; }
+  nav { flex-wrap: wrap; }
+  header:has(#projects:not([hidden])) nav { flex-basis: 100%; justify-content: space-between; }
+}
+@media (max-width: 370px) {
+  nav button { padding: 0 5px; font-size: 12px; }
+  #savedCount { margin: 0; }
 }
