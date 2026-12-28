@@ -1,19 +1,21 @@
 # Event provenance
 
-Each row is a manual transcription of basic event facts checked December 12, 2026. The [MLH season guide](https://www.mlh.com/seasons/2027/events/) assisted discovery and location checks. Each direct event page below is also linked in the app. No organizer descriptions, logos, applicant records or page assets were copied. The skyline illustrations are original procedural prints. They are not geographic maps.
+Each row is a manual transcription of basic event facts from the organizer pages below, checked December 28, 2026. The [MLH season guide](https://www.mlh.com/seasons/2027/events/) assisted the first discovery and location checks. No organizer descriptions, logos, applicant records or page assets were copied. The skyline illustrations are original procedural prints. They are not geographic maps.
 
-| Record | Direct source | Dates in 2027 |
-| --- | --- | --- |
-| hackcanada27 | [Hack Canada](https://hackcanada.org/) | Jan 8–10 |
-| delta13 | [DeltaHacks](https://www.deltahacks.com/) | Jan 9–10 |
-| mc14 | [McHacks](https://mchacks.ca/) | Jan 16–17 |
-| tn6 | [TechNova](https://itstechnova.org/) | Jan 22–24 |
-| vision27 | [VisionHacks on Devpost](https://visionhacks.devpost.com/) | Jan 30 |
-| conu11 | [ConUHacks](https://www.conuhacks.io/) | Feb 6–7 |
-| makeuoft27 | [MakeUofT](https://makeuoft.ca/) | Feb 13–14 |
-| illinois27 | [HackIllinois](https://hackillinois.org/) | Feb 26–28 |
+Event dates say when you can attend. Application cutoffs say whether you can still apply. They are recorded separately.
 
-Topic labels are editorial. HackIllinois lists January 15 for priority and January 29 for regular applications. The guide shows the regular date. The other seven deadlines are unknown. Eligibility notes summarize the linked organizers' statements where available. A blank field means no verified value was entered. Never infer that applications are open. The app treats date ranges as local all-day blocks and uses America/Toronto for Ontario and Québec records and America/Chicago for Illinois. This is an independent, local prototype for browsing events. Review terms and freshness before redistributing any data.
+| Record | Direct source | Dates in 2027 | Applications, as found | Still unknown |
+| --- | --- | --- | --- | --- |
+| hackcanada27 | [Hack Canada](https://hackcanada.org/) | Jan 8–10 | Homepage says hacker applications are closed, so the cutoff is marked closed with no date. Volunteer applications were still open. | Close date, time and zone |
+| delta13 | [DeltaHacks](https://www.deltahacks.com/) | Jan 9–10 | Homepage has an Apply Now button. | Any cutoff |
+| mc14 | [McHacks](https://mchacks.ca/) | Jan 16–17 | FAQ gives December 14, 2026, 11:59 PM Eastern. Other text on the site still says open now. | Opening date |
+| tn6 | [TechNova](https://itstechnova.org/) | Jan 22–24 | Homepage gives December 6, 2026, 11:59 PM Eastern. | Opening date |
+| vision27 | [VisionHacks on Devpost](https://visionhacks.devpost.com/) | Jan 30 | No application cutoff recorded. The 3:30 PM time on the page is for project submission. | Any application cutoff |
+| conu11 | [ConUHacks](https://www.conuhacks.io/) | Feb 6–7 | No application cutoff found. | Any application cutoff |
+| makeuoft27 | [MakeUofT](https://makeuoft.ca/) | Feb 13–14 | Schedule says apply by January 21, 2027, 11:59 PM Eastern. | Opening date |
+| illinois27 | [HackIllinois](https://hackillinois.org/) | Feb 26–28 | Priority January 15 and regular January 29, 2027. | Time and zone of both, opening date |
+
+Topic labels are editorial. Eligibility notes summarize the linked organizers' statements where available. A blank field means no verified value was entered. A missing cutoff never means applications are open. The app treats event date ranges as local all-day blocks and uses America/Toronto for Ontario and Québec records and America/Chicago for Illinois. A cutoff's zone is only filled in when the organizer states one. This is an independent, local prototype for browsing events. Review terms and freshness before redistributing any data.
 
 ## Historical listings
 
