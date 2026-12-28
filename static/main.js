@@ -7,13 +7,6 @@ const date = (s, opt = { month: "short", day: "numeric" }) =>
     timeZone: "UTC",
   });
 const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
-const today = (zone) =>
-  new Intl.DateTimeFormat("sv-SE", {
-    timeZone: zone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
 const plus = (s, n) => iso(Date.parse(s) + n * D);
 const monday = (s) => plus(s, -(new Date(s).getUTCDay() + 6) % 7);
 const fold = (x) =>
@@ -23,59 +16,66 @@ const fold = (x) =>
     .toLowerCase();
 const add = (parent, tag, text = "", cls = "") => {
   const el = document.createElement(tag);
-  el.className = cls;
+  if (cls) el.className = cls;
   el.textContent = text;
   parent.append(el);
   return el;
 };
-const ics = (ids) =>
-  "/saved.ics?" + new URLSearchParams(ids.map((id) => ["id", id]));
+const query = (ids) => new URLSearchParams(ids.map((id) => ["id", id]));
+const ics = (ids) => "/saved.ics?" + query(ids);
+const cutoffIcs = (ids) => "/cutoffs.ics?" + query(ids);
 const overlap = (a, b) =>
   a.id !== b.id && a.startUTC < b.endUTC && b.startUTC < a.endUTC;
+const count = (n) => n + (n === 1 ? " hackathon" : " hackathons");
 const compact = matchMedia("(max-width:1020px)");
 let items = [],
   saved = new Set(),
+  marks = {},
   view = false,
   chosen,
   week = "",
-  storageWarning = "";
+  wanted = "",
+  priority = "",
+  storageWarning = "",
+  applyFocus = -1;
+
+// Browser storage. Ids missing from this catalog are kept for later.
 const savedKey = "haktwo.local.v1";
 const planKey = "haktwo.schedule.v1";
-let priority = "";
-function readPlan() {
+const markKey = "haktwo.applications.v1";
+function store(key, value) {
   try {
-    const data = JSON.parse(localStorage.getItem(planKey) || "{}");
-    priority = saved.has(data?.pin) ? data.pin : "";
-    const value = String(data?.hours);
-    $("gap").value = Array.from($("gap").options).some((o) => o.value === value)
-      ? value
-      : "0";
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    priority = "";
-    $("gap").value = "0";
-    storageWarning = "Plan preferences are available for this tab only.";
+    storageWarning = "Changes are kept for this tab only.";
   }
 }
-function savePlan() {
+function load(key, fallback) {
   try {
-    localStorage.setItem(
-      planKey,
-      JSON.stringify({ pin: priority, hours: $("gap").value }),
-    );
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
   } catch {
-    storageWarning = "Plan preferences are available for this tab only.";
+    storageWarning = "Changes are kept for this tab only.";
+    return fallback;
   }
 }
-const encount = (n) => n + (n === 1 ? " event" : " events");
-function readSaved() {
-  try {
-    const v = JSON.parse(localStorage.getItem(savedKey) || "[]");
-    if (!Array.isArray(v)) throw Error();
-    saved = new Set(items.filter((e) => v.includes(e.id)).map((e) => e.id));
-  } catch {
-    storageWarning = "Bookmarks are available for this tab only.";
-  }
+function readStorage() {
+  const ids = load(savedKey, []);
+  saved = new Set(Array.isArray(ids) ? ids : []);
+  const plan = load(planKey, {});
+  priority = saved.has(plan?.pin) ? plan.pin : "";
+  const hours = String(plan?.hours);
+  $("gap").value = Array.from($("gap").options).some((o) => o.value === hours)
+    ? hours
+    : "0";
+  const stored = load(markKey, {});
+  marks =
+    stored && typeof stored === "object" && !Array.isArray(stored)
+      ? stored
+      : {};
 }
+const savePlan = () =>
+  store(planKey, { pin: priority, hours: $("gap").value });
+
 function toggle(id) {
   if (saved.has(id)) {
     saved.delete(id);
@@ -84,211 +84,232 @@ function toggle(id) {
       savePlan();
     }
   } else saved.add(id);
-  try {
-    localStorage.setItem(savedKey, JSON.stringify([...saved]));
-  } catch {
-    storageWarning = "Bookmarks are available for this tab only.";
-  }
+  store(savedKey, [...saved]);
   render();
   const next = $(
     compact.matches && $("mobile").open ? "sheet" : "list",
-  ).querySelector('button[data-id="' + id + '"]');
+  ).querySelector('.save[data-id="' + id + '"]');
   if (next) next.focus({ preventScroll: true });
   else $("saved").focus({ preventScroll: true });
 }
+function mark(id, value) {
+  if (marks[id] === value) delete marks[id];
+  else marks[id] = value;
+  store(markKey, marks);
+  render();
+}
 function star(parent, e) {
+  const on = saved.has(e.id);
   const btn = add(parent, "button", "", "save");
   btn.dataset.id = e.id;
-  btn.setAttribute(
-    "aria-label",
-    (saved.has(e.id) ? "Remove " : "Save ") + e.title,
-  );
-  btn.setAttribute("aria-pressed", saved.has(e.id));
+  btn.setAttribute("aria-label", (on ? "Remove " : "Save ") + e.title);
+  btn.setAttribute("aria-pressed", on);
   btn.innerHTML =
     '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5z" fill="' +
-    (saved.has(e.id) ? "currentColor" : "none") +
+    (on ? "currentColor" : "none") +
     '" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"/></svg>';
   btn.onclick = () => toggle(e.id);
 }
-// A tiny procedurally drawn travel print. All geometry snaps to a 240-pixel grid.
-const prints = new Map();
-function skyline(parent, e) {
-  const canvas = add(parent, "canvas", "", "print");
-  canvas.width = 240;
-  canvas.height = 101;
-  canvas.setAttribute("aria-hidden", "true");
-  const key = JSON.stringify([e.id, e.city]);
-  if (prints.has(key)) {
-    canvas.getContext("2d").drawImage(prints.get(key), 0, 0);
-    return;
-  }
-  let seed = [...e.id].reduce(
-    (n, c) => (Math.imul(31, n) + c.charCodeAt()) >>> 0,
-    0,
+
+// Application state and "today" come from the server clock.
+const applicationOf = (e) =>
+  e.application || { state: "unknown", next: null, windows: {} };
+const now = () => Date.parse(applicationOf(items[0] || {}).asOf) || Date.now();
+const isPast = (e) => Date.parse(e.endUTC) <= now();
+const possible = (state) =>
+  ["open", "before", "check", "upcoming"].includes(state);
+const bucket = (e) => {
+  const { state } = applicationOf(e);
+  return possible(state) ? "possible" : state;
+};
+const nextWindow = (e, a = applicationOf(e)) =>
+  (e.cutoffs || []).find((c) => c.id === a.next);
+const exportable = (e) =>
+  (e.cutoffs || []).some(
+    (c) => c.closes && applicationOf(e).windows[c.id] !== "closed",
   );
-  const rand = (limit) => {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    return Math.floor((seed / 4294967296) * limit);
+
+function zoneName(zone, instant) {
+  if (zone === "Etc/GMT+12") return "AoE";
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      timeZoneName: "short",
+    })
+      .formatToParts(instant ? new Date(instant) : new Date())
+      .find((p) => p.type === "timeZoneName").value;
+  } catch {
+    return zone;
+  }
+}
+// The organizer's wall clock, exactly as published.
+function published(c, field, year) {
+  const value = c[field];
+  if (!value) return "";
+  const timed = value.length > 10;
+  const text = new Date(
+    value + (timed ? ":00Z" : "T12:00Z"),
+  ).toLocaleString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    ...(year ? { year: "numeric" } : {}),
+    ...(timed ? { hour: "numeric", minute: "2-digit" } : {}),
+  });
+  return c.zone ? text + " " + zoneName(c.zone, c[field + "From"]) : text;
+}
+function missing(c, field) {
+  if (!c?.[field]) return "";
+  const gaps = [];
+  if (c[field].length === 10) gaps.push("time");
+  if (!c.zone) gaps.push("zone");
+  return gaps.length ? gaps.join(" and ") + " not published" : "";
+}
+function phrase(c, state, year) {
+  if (state === "closed")
+    return {
+      head: "Applications closed",
+      when: c ? published(c, "closes", year) : "",
+      gap: c && !c.closes ? "close date not published" : "",
+    };
+  if (state === "unknown" || !c)
+    return { head: "Cutoff not published", when: "", gap: "" };
+  const field = state === "upcoming" ? "opens" : "closes";
+  return {
+    head: {
+      open: "Open · closes",
+      before: "Closes",
+      check: "May have closed · check organizer",
+      upcoming: "Opens",
+    }[state],
+    when: published(c, field, year),
+    gap: missing(c, field),
   };
-  const ctx = canvas.getContext("2d");
-  const [sky, haze, far, mid, ink, light, sun] = [
-    [
-      "#d2e4ed",
-      "#f6edd3",
-      "#a8b8d0",
-      "#5277aa",
-      "#142d53",
-      "#ffd99f",
-      "#f44921",
-    ],
-    [
-      "#ecd3bd",
-      "#ffde92",
-      "#d89071",
-      "#b55030",
-      "#441e38",
-      "#f8e6bb",
-      "#ef3b12",
-    ],
-    [
-      "#deddf7",
-      "#ffdfde",
-      "#b7afd8",
-      "#7269a6",
-      "#272449",
-      "#fddd91",
-      "#ff573e",
-    ],
-    [
-      "#c4e5e4",
-      "#ffefc2",
-      "#92b9b2",
-      "#438893",
-      "#0a3645",
-      "#ffe698",
-      "#ff733e",
-    ],
-  ][
-    e.city === "Toronto"
-      ? 0
-      : e.city === "Hamilton"
-        ? 1
-        : e.city === "Montréal"
-          ? 2
-          : 3
-  ];
-  function rect(x, y, w, h, c) {
-    ctx.fillStyle = c;
-    ctx.fillRect(x, y, w, h);
+}
+function status(parent, c, state, year) {
+  const { head, when, gap } = phrase(c, state, year);
+  const el = add(parent, "span", "", "status " + state);
+  add(el, "span", head, "head");
+  if (when) {
+    el.append(" ");
+    add(el, "b", when);
   }
-  rect(0, 0, 240, 101, sky);
-  for (let y = 30; y < 78; y++)
-    for (let x = 0; x < 240; x++) if (rand(45) < y - 27) rect(x, y, 1, 1, haze);
-  let sx = 64 + rand(36);
-  for (let y = -17; y <= 17; y++) {
-    const r = Math.round(Math.sqrt(289 - y * y));
-    rect(sx - r, 39 + y, 2 * r + 1, 1, sun);
+  if (gap) {
+    el.append(" ");
+    add(el, "span", gap, "gap");
   }
-  for (let i = 0; i < 14; i++) {
-    let x = rand(220),
-      y = 13 + rand(32);
-    rect(x, y, 8 + rand(30), 1, "#fff8e0");
-    rect(x + 4, y - 1, rand(9), 1, "#fff8e0");
-  }
-  for (let i = 0; i < 5; i++) {
-    let x = 103 + rand(28),
-      y = 15 + rand(15);
-    rect(x, y, 1, 1, ink);
-    rect(x - 1, y - 1, 1, 1, ink);
-    rect(x + 1, y - 1, 1, 1, ink);
-  }
-  for (const [color, height] of [
-    [far, 31],
-    [mid, 24],
-    [ink, 14],
-  ]) {
-    for (let x = -1; x < 240; ) {
-      let w = 4 + rand(11),
-        y = 76 - rand(height) - 5;
-      rect(x, y, w, 81 - y, color);
-      rect(x + 1, y - 2, rand(w - 1), 2, color);
-      if (rand(3) === 1) rect(x + 2, y - 6, 1, 6, color);
-      if (color !== far)
-        for (let i = x + 2; i < x + w - 1; i += 3)
-          for (let j = y + 2; j < 77; j += 3)
-            if (rand(4) === 1) rect(i, j, 1, 1, light);
-      x += w + rand(3);
-    }
-    if (color === mid && e.city === "Toronto") {
-      rect(158, 5, 1, 69, ink);
-      rect(157, 19, 3, 55, ink);
-      rect(156, 47, 5, 25, ink);
-      rect(155, 60, 7, 16, ink);
-      rect(151, 31, 15, 4, ink);
-      rect(153, 29, 11, 7, ink);
-      rect(151, 32, 15, 1, light);
-      rect(155, 36, 7, 2, ink);
-      rect(157, 20, 3, 2, sun);
-      for (let x = -20; x <= 20; x++)
-        rect(
-          128 + x,
-          67 - Math.round(Math.sqrt(400 - x * x) * 0.46),
-          1,
-          14,
-          ink,
-        );
-    } else if (color === mid) {
-      for (const x of [47, 178]) {
-        rect(x, 39, 4, 42, ink);
-        rect(x + 1, 33, 2, 9, ink);
-      }
-      for (let x = 0; x < 240; x++) {
-        const y = Math.round(57 - 18 * ((x - 113) / 66) ** 2);
-        if (x >= 48 && x <= 180) {
-          rect(x, y, 1, 1, ink);
-          if (x % 5 === 0) rect(x, y, 1, 63 - y, ink);
-        }
-      }
-      rect(0, 62, 240, 2, ink);
-    }
-  }
-  rect(0, 77, 240, 24, mid);
-  rect(0, 77, 240, 2, ink);
-  for (let i = 0; i < 420; i++) {
-    const x = rand(240),
-      y = 79 + rand(22);
-    rect(
-      x,
-      y,
-      rand(10),
-      1,
-      Math.abs(x - sx) < 13 ? (rand(2) ? sun : light) : rand(3) ? ink : far,
+  return el;
+}
+function summary(parent, e, a = applicationOf(e)) {
+  const windows = e.cutoffs || [];
+  let c = nextWindow(e, a);
+  if (!c && a.state === "closed")
+    c = [...windows].sort((x, y) => x.closes.localeCompare(y.closes)).at(-1);
+  const el = status(parent, c, a.state);
+  if (windows.length > 1) {
+    el.append(" ");
+    add(
+      el,
+      "span",
+      (a.next && c ? c.label + " · " : "") + windows.length + " windows",
+      "gap",
     );
   }
-  // Keep detached rasters only. The live canvases belong to clickable rows.
-  if (prints.size >= 48) prints.delete(prints.keys().next().value);
-  const copy = canvas.cloneNode();
-  copy.getContext("2d").drawImage(canvas, 0, 0);
-  prints.set(key, copy);
+  return el;
 }
+function localTime(c) {
+  if (!c.zone || c.closes.length <= 10 || !c.closesFrom) return "";
+  const opt = {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  };
+  const at = new Date(c.closesFrom);
+  const here = at.toLocaleString("en-US", opt);
+  const there = new Date(c.closes + ":00Z").toLocaleString("en-US", {
+    ...opt,
+    timeZone: "UTC",
+  });
+  return here === there
+    ? ""
+    : "Your time: " +
+        at.toLocaleString("en-US", { ...opt, timeZoneName: "short" });
+}
+const stale = (checked) => (now() - Date.parse(checked)) / D > 31;
+const range = (e) =>
+  date(e.start) + (e.end !== e.start ? " – " + date(e.end) : "");
+
+function windowsList(el, e) {
+  const section = add(el, "section", "", "windows");
+  add(section, "h4", "Applications");
+  const windows = e.cutoffs || [];
+  if (!windows.length) {
+    status(section, null, "unknown");
+    add(section, "p", "Check the organizer’s site before planning on it.");
+  }
+  for (const c of windows) {
+    const state = applicationOf(e).windows[c.id] || "unknown";
+    const item = add(section, "div", "", "window");
+    add(item, "strong", c.label);
+    status(item, c, state, true);
+    if (state !== "upcoming" && c.opens)
+      add(item, "p", "Opens " + published(c, "opens", true));
+    if (state === "upcoming" && c.closes)
+      add(item, "p", "Closes " + published(c, "closes", true));
+    if (state === "check" && missing(c, "closes") === "")
+      add(item, "p", "Confirm the cutoff with the organizer.");
+    const mine = localTime(c);
+    if (mine) add(item, "p", mine);
+    if (c.note) add(item, "p", c.note);
+    const source = add(item, "p", "", "source");
+    external(source, new URL(c.source).hostname + " ↗", c.source);
+    source.append(
+      " · checked " + c.checked + (stale(c.checked) ? " · recheck" : ""),
+    );
+  }
+}
+
 function detail(el, e) {
   el.replaceChildren();
   if (!e) return;
-  skyline(el, e);
-  const banner = add(el, "div", "", "logo");
-  add(banner, "small", e.topic);
-  star(banner, e);
+  const top = add(el, "div", "", "detailHead");
+  add(top, "small", e.topic + " · " + e.mode);
+  star(top, e);
   add(el, "h3", e.title);
-  add(
-    el,
-    "p",
-    date(e.start) +
-      (e.end !== e.start ? " – " + date(e.end) : "") +
-      ", " +
-      e.end.slice(0, 4) +
-      " · " +
-      e.mode,
-  );
+  const when = add(el, "p", "", "attend");
+  add(when, "span", "Hackathon ");
+  add(when, "b", range(e) + ", " + e.end.slice(0, 4));
+  const actions = add(el, "div", "", "actions");
+  external(actions, "Event site ↗", e.url).className = "cta";
+  const download = add(actions, "a", "Add dates ↓", "control");
+  download.href = ics([e.id]);
+  download.download = "";
+  if (exportable(e)) {
+    const cutoffs = add(actions, "a", "Add deadlines ↓", "control");
+    cutoffs.href = cutoffIcs([e.id]);
+    cutoffs.download = "";
+  }
+  if (saved.has(e.id)) {
+    const row = add(el, "div", "", "marks");
+    row.setAttribute("role", "group");
+    row.setAttribute("aria-label", "My application");
+    for (const [value, label] of [
+      ["applied", "I applied"],
+      ["skipped", "Skip applying"],
+    ]) {
+      const btn = add(row, "button", label, "control");
+      btn.dataset.mark = value;
+      btn.setAttribute("aria-pressed", marks[e.id] === value);
+      btn.onclick = () => {
+        mark(e.id, value);
+        el.querySelector('[data-mark="' + value + '"]')?.focus({
+          preventScroll: true,
+        });
+      };
+    }
+  }
+  windowsList(el, e);
   const dl = add(el, "dl");
   function field(label, text) {
     add(dl, "dt", label);
@@ -296,11 +317,9 @@ function detail(el, e) {
   }
   field("Location", [e.venue, e.city, e.region].filter(Boolean).join(", "));
   field("Eligibility", e.eligibility || "Check the organizer’s requirements.");
-  const status = e.deadline
-    ? e.deadline +
-      (e.deadline < today(e.zone) ? " · Date passed" : " · Check cutoff time")
-    : "No verified deadline on file.";
-  if (e.deadline) field("Apply by", status);
+  const other = items.filter((x) => saved.has(x.id) && overlap(x, e));
+  if (other.length)
+    field("Same weekend", other.map((x) => x.title).join(", ") + " (saved)");
   const prior = feed.rows.find((r) => matchedEvent(r)?.id === e.id);
   if (prior)
     external(
@@ -308,70 +327,37 @@ function detail(el, e) {
       prior.label + " ↗",
       feed.source + "&range=A" + prior.line + ":C" + prior.line,
     );
-  const other = items.filter((x) => saved.has(x.id) && overlap(x, e));
-  if (other.length)
-    field("Overlaps your saved dates", other.map((x) => x.title).join(", "));
-  const actions = add(el, "div", "", "actions");
-  const link = add(actions, "a", "Event site ↗");
-  link.href = e.url;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  const download = add(actions, "a", "Add to calendar ↓");
-  download.href = ics([e.id]);
-  download.download = "";
-  const age = Math.floor(
-    (Date.parse(today(e.zone)) - Date.parse(e.checked)) / D,
-  );
   add(
     el,
-    "span",
+    "p",
     new URL(e.url).hostname +
       " · Checked " +
       e.checked +
-      (age > 30 ? " · Recheck dates" : ""),
+      (stale(e.checked) ? " · Recheck dates" : "") +
+      (e.rev ? " · Listing corrected" : ""),
     "stamp",
   );
 }
-function render() {
-  const shortlist = items.filter(
-    (e) => saved.has(e.id) && ($("past").checked || e.end >= today(e.zone)),
-  );
-  if (tab === "archive" || tab === "projects") {
-    $("savedCount").textContent = saved.size;
-    return;
+
+function select(e) {
+  chosen = e.id;
+  for (const r of document.querySelectorAll("#list .row")) {
+    const on = r.dataset.id === e.id;
+    r.classList.toggle("selected", on);
+    r.firstElementChild.setAttribute(
+      "aria-expanded",
+      String(on && !compact.matches),
+    );
   }
-  $("headline").textContent = view ? "Saved weekends" : "Hackathons";
-  $("savedCount").textContent = saved.size;
-  $("saved").setAttribute("aria-pressed", view);
-  $("browse").setAttribute("aria-pressed", !view);
-  $("export").hidden = !shortlist.length;
-  $("export").href = ics(shortlist.map((e) => e.id));
-  let clash = [];
-  shortlist.forEach((a, i) => {
-    for (const b of shortlist.slice(i + 1))
-      if (overlap(a, b)) clash.push(a.title + " + " + b.title);
-  });
-  $("notice").textContent = [
-    storageWarning,
-    clash.length && !view
-      ? "Saved dates overlap · " +
-        clash.slice(0, 3).join(" / ") +
-        (clash.length > 3 ? " and " + (clash.length - 3) + " more" : "")
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  const q = fold($("search").value.trim());
-  const filtered = items.filter(
-    (e) =>
-      (!view || saved.has(e.id)) &&
-      ($("past").checked || e.end >= today(e.zone)) &&
-      (!$("region").value || e.city === $("region").value) &&
-      (!$("mode").value || e.mode === $("mode").value) &&
-      fold(
-        [e.title, e.topic, e.city, e.region, e.venue, e.eligibility].join(" "),
-      ).includes(q),
-  );
+  detail($("detail"), e);
+  $("detail").hidden = false;
+  if (compact.matches) {
+    detail($("sheet"), e);
+    if (!$("mobile").open) $("mobile").showModal();
+  }
+}
+
+function drawWeeks(filtered) {
   const allWeeks = [
     ...new Set(
       filtered.flatMap((e) => {
@@ -382,9 +368,10 @@ function render() {
     ),
   ].sort();
   if (!allWeeks.includes(week)) week = "";
+  const scroll = $("weeks").scrollLeft;
   $("weeks").replaceChildren();
   for (const m of ["", ...allWeeks]) {
-    const count = m
+    const total = m
       ? filtered.filter((e) => e.start <= plus(m, 6) && e.end >= m).length
       : filtered.length;
     const button = add($("weeks"), "button");
@@ -397,13 +384,15 @@ function render() {
             (m.slice(0, 7) === plus(m, 6).slice(0, 7)
               ? Number(plus(m, 6).slice(-2))
               : date(plus(m, 6)))
-        : "All weeks",
+        : "Any week",
     );
     if (m && new Set(allWeeks.map((v) => v.slice(0, 4))).size > 1)
       add(button, "small", " " + m.slice(0, 4));
-    if (count > 1 && m) add(button, "b");
-    button.title = encount(count);
-    button.setAttribute("aria-label", button.textContent + ", " + button.title);
+    if (m && total > 1) add(button, "small", " ×" + total);
+    button.setAttribute(
+      "aria-label",
+      button.firstChild.textContent + ", " + count(total),
+    );
     button.setAttribute("aria-pressed", m === week);
     button.onclick = () => {
       week = m;
@@ -411,110 +400,153 @@ function render() {
       $("weeks").querySelector("[aria-pressed=true]").focus();
     };
   }
+  $("weeks").scrollLeft = scroll;
+}
+
+function drawRow(e, firstYear) {
+  const row = add(
+    $("list"),
+    "div",
+    "",
+    "row" + (chosen === e.id ? " selected" : ""),
+  );
+  row.dataset.id = e.id;
+  const pick = add(row, "button", "", "pick");
+  pick.setAttribute(
+    "aria-expanded",
+    String(chosen === e.id && !compact.matches),
+  );
+  const dt = add(pick, "span", "", "date");
+  add(
+    dt,
+    "small",
+    date(e.start, { month: "short" }) +
+      (e.start.slice(0, 4) !== firstYear ? " " + e.start.slice(0, 4) : ""),
+  );
+  add(
+    dt,
+    "span",
+    Number(e.start.slice(-2)) +
+      (e.start === e.end
+        ? ""
+        : "–" +
+          (e.start.slice(0, 7) === e.end.slice(0, 7)
+            ? Number(e.end.slice(-2))
+            : date(e.end))),
+  );
+  const mid = add(pick, "span", "", "name");
+  add(mid, "strong", e.title);
+  add(
+    mid,
+    "span",
+    [e.city, e.mode === "In person" ? "" : e.mode, e.topic]
+      .filter(Boolean)
+      .join(" · "),
+    "sub",
+  );
+  add(mid, "span", "", "planNote");
+  const apply = add(pick, "span", "", "apply");
+  summary(apply, e);
+  if (saved.has(e.id) && marks[e.id])
+    add(apply, "span", "You " + marks[e.id] + " this", "gap");
+  pick.onkeydown = (event) => {
+    const byKey = {
+      ArrowDown: row.nextElementSibling,
+      ArrowUp: row.previousElementSibling,
+      Home: $("list").firstElementChild,
+      End: $("list").lastElementChild,
+    };
+    const target = byKey[event.key]?.querySelector?.(".pick");
+    if (!target || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    target.focus();
+    if (!compact.matches) target.click();
+  };
+  pick.onclick = () => select(e);
+  star(row, e);
+}
+
+const shortlisted = () =>
+  items.filter((e) => saved.has(e.id) && ($("past").checked || !isPast(e)));
+
+function render() {
+  $("savedCount").textContent = items.filter((e) => saved.has(e.id)).length;
+  if (tab === "archive" || tab === "projects") return;
+  const shortlist = shortlisted();
+  $("headline").textContent = view ? "Saved" : "Hackathons";
+  $("export").hidden = !view || !shortlist.length;
+  $("export").href = ics(shortlist.map((e) => e.id));
+  const clash = [];
+  shortlist.forEach((a, i) => {
+    for (const b of shortlist.slice(i + 1))
+      if (overlap(a, b)) clash.push(a.title + " + " + b.title);
+  });
+  $("notice").textContent = [
+    storageWarning,
+    clash.length && !view
+      ? "Saved weekends clash: " +
+        clash.slice(0, 2).join(", ") +
+        (clash.length > 2 ? " and " + (clash.length - 2) + " more" : "")
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const q = fold($("search").value.trim());
+  const matched = items.filter(
+    (e) =>
+      (!view || saved.has(e.id)) &&
+      ($("past").checked || !isPast(e)) &&
+      (!$("region").value || e.city === $("region").value) &&
+      (!$("mode").value || e.mode === $("mode").value) &&
+      fold(
+        [e.title, e.topic, e.city, e.region, e.venue, e.eligibility].join(" "),
+      ).includes(q),
+  );
+  for (const btn of $("application").children) {
+    btn.dataset.count = btn.dataset.value
+      ? matched.filter((e) => bucket(e) === btn.dataset.value).length
+      : matched.length;
+    btn.setAttribute("aria-pressed", btn.dataset.value === wanted);
+  }
+  const filtered = matched.filter((e) => !wanted || bucket(e) === wanted);
+  drawWeeks(filtered);
   const shown = filtered.filter(
     (e) => !week || (e.start <= plus(week, 6) && e.end >= week),
   );
+  const cutoff = (e) =>
+    (possible(applicationOf(e).state) && nextWindow(e)?.closesFrom) || "9999";
+  if ($("sort").value === "cutoff")
+    shown.sort((a, b) => cutoff(a).localeCompare(cutoff(b)));
   if ($("sort").value === "az")
     shown.sort((a, b) => a.title.localeCompare(b.title));
   if ($("sort").value === "checked")
     shown.sort((a, b) => b.checked.localeCompare(a.checked));
-  $("result").textContent = encount(shown.length) + (view ? " saved" : "");
-  $("dates").textContent = view
-    ? "Planning " + encount(shortlist.length)
-    : shown.length
-      ? [...new Set(shown.map((e) => e.start.slice(0, 4)))].join(" / ")
-      : "";
+  $("result").textContent = view
+    ? "Weekend plan · " + count(shown.length)
+    : count(shown.length);
   $("filtersBtn").classList.toggle(
     "filtered",
-    !!(
-      $("region").value ||
-      $("mode").value ||
-      $("past").checked ||
-      $("sort").value !== "date"
-    ),
+    $("past").checked || $("sort").value !== "date",
   );
+  const inView = (e) => shown.includes(e) || (view && shortlist.includes(e));
+  let selected = items.find((e) => e.id === chosen);
+  if (!selected || !inView(selected)) {
+    if ($("mobile").open) $("mobile").close();
+    selected = shown[0];
+    chosen = selected?.id;
+  }
   $("list").replaceChildren();
+  document.querySelector(".columns").hidden = !shown.length;
   if (!shown.length)
     add(
       $("list"),
       "p",
-      view && !saved.size
-        ? "Choose the bookmark beside an event to save it here."
-        : "No matches. Reset filters or include past events.",
+      view && !shortlist.length
+        ? "Nothing saved yet. Use the bookmark beside a hackathon."
+        : "No hackathons match. Reset filters or include past ones.",
       "empty",
     );
-  if (!shown.some((x) => x.id === chosen)) {
-    if ($("mobile").open) $("mobile").close();
-    chosen = shown[0]?.id;
-  }
-  for (const e of shown) {
-    const row = add(
-      $("list"),
-      "div",
-      "",
-      "row" + (chosen === e.id ? " selected" : ""),
-    );
-    const pick = add(row, "button", "", "pick");
-    pick.setAttribute(
-      "aria-expanded",
-      String(chosen === e.id && !compact.matches),
-    );
-    const dt = add(pick, "span", "", "date");
-    add(
-      dt,
-      "small",
-      date(e.start, { month: "short" }) +
-        (e.start.slice(0, 4) !== shown[0].start.slice(0, 4)
-          ? " " + e.start.slice(0, 4)
-          : ""),
-    );
-    add(
-      dt,
-      "span",
-      Number(e.start.slice(-2)) +
-        (e.start === e.end
-          ? ""
-          : "–" +
-            (e.start.slice(0, 7) === e.end.slice(0, 7)
-              ? Number(e.end.slice(-2))
-              : date(e.end))),
-    );
-    const thumbnail = add(pick, "span", "", "thumbnail");
-    skyline(thumbnail, e);
-    const mid = add(pick, "span");
-    add(mid, "strong", e.title);
-    const subline = add(mid, "span", "", "sub");
-    add(subline, "span", e.city + " · ", "phoneCity");
-    add(subline, "span", e.topic, "topic");
-    add(pick, "span", e.city + ", " + e.region, "city");
-    pick.onkeydown = (event) => {
-      const byKey = {
-        ArrowDown: row.nextElementSibling,
-        ArrowUp: row.previousElementSibling,
-        Home: $("list").firstElementChild,
-        End: $("list").lastElementChild,
-      };
-      const target = byKey[event.key]?.querySelector?.(".pick");
-      if (!target || event.altKey || event.ctrlKey || event.metaKey) return;
-      event.preventDefault();
-      target.focus();
-      if (!compact.matches) target.click();
-    };
-    pick.onclick = () => {
-      chosen = e.id;
-      for (const r of document.querySelectorAll(".row")) {
-        r.classList.toggle("selected", r === row);
-        r.firstElementChild.setAttribute("aria-expanded", String(r === row));
-      }
-      detail($("detail"), e);
-      if (compact.matches) {
-        detail($("sheet"), e);
-        $("mobile").showModal();
-      }
-    };
-    star(row, e);
-  }
-  const selected = shown.find((e) => e.id === chosen);
+  for (const e of shown) drawRow(e, shown[0].start.slice(0, 4));
   detail($("detail"), selected);
   $("detail").hidden = !selected;
   if ($("mobile").open) detail($("sheet"), selected);
@@ -526,6 +558,7 @@ function reset() {
   $("mode").value = "";
   $("sort").value = "date";
   $("past").checked = false;
+  wanted = "";
   week = "";
   chosen = null;
   render();
@@ -554,7 +587,8 @@ function drawSources() {
       (!$("partial").checked || !r.start) &&
       fold(r.org + " " + r.host).includes(q),
   );
-  $("sourceCount").textContent = rows.length + " listings";
+  $("sourceCount").textContent =
+    rows.length + (rows.length === 1 ? " listing" : " listings");
   $("sourceLink").hidden = !feed.source;
   if (feed.source) $("sourceLink").href = feed.source;
   $("fetchDate").textContent = feed.fetched
@@ -607,7 +641,7 @@ async function searchProjects() {
     const data = await res.json();
     if (seq !== searchVersion) return;
     const options = $("competition");
-    options.replaceChildren(new Option("All events", ""));
+    options.replaceChildren(new Option("All hackathons", ""));
     for (const f of data.events)
       options.append(new Option(f.title + " (" + f.count + ")", f.id));
     options.value = event;
@@ -647,13 +681,6 @@ async function searchProjects() {
       $("matches").textContent = "Project search unavailable. Reload to retry.";
   }
 }
-function slideTab() {
-  const active = $(tab),
-    nav = active.parentElement,
-    bar = nav.querySelector("i");
-  bar.style.width = active.offsetWidth + "px";
-  bar.style.transform = "translateX(" + active.offsetLeft + "px)";
-}
 function navigate(to) {
   tab = to;
   for (const btn of document.querySelectorAll("nav button"))
@@ -673,19 +700,70 @@ function navigate(to) {
     view = tab === "saved";
     reset();
   }
-  slideTab();
 }
+
+function drawApply(shortlist, plan) {
+  const list = $("apply");
+  list.replaceChildren();
+  const byId = new Map(shortlist.map((e) => [e.id, e]));
+  const queue = (plan.applyOrder || []).filter(
+    (id) => byId.has(id) && !marks[id],
+  );
+  for (const id of queue) {
+    const e = byId.get(id),
+      a = plan.applications?.[id] || applicationOf(e);
+    const item = add(list, "li");
+    const pick = add(item, "button", "", "applyPick");
+    add(pick, "strong", e.title);
+    summary(pick, e, a);
+    pick.onclick = () => select(e);
+    const actions = add(item, "span", "", "applyActions");
+    external(actions, "Site ↗", e.url).className = "control";
+    for (const [value, label] of [
+      ["applied", "Applied"],
+      ["skipped", "Skip"],
+    ]) {
+      const btn = add(actions, "button", label, "control");
+      btn.setAttribute("aria-label", label + ": " + e.title);
+      btn.onclick = () => {
+        applyFocus = queue.indexOf(id);
+        mark(id, value);
+      };
+    }
+  }
+  if (!queue.length) {
+    const marked = shortlist.filter((e) => marks[e.id]).length;
+    add(
+      list,
+      "li",
+      "No upcoming cutoffs left to act on." +
+        (marked ? " " + marked + " marked applied or skipped." : ""),
+      "empty",
+    );
+  }
+  if (applyFocus >= 0) {
+    const buttons = list.querySelectorAll(".applyPick");
+    (buttons[Math.min(applyFocus, buttons.length - 1)] || $("saved")).focus({
+      preventScroll: true,
+    });
+    applyFocus = -1;
+  }
+}
+
 async function drawPlan(shortlist) {
   const version = ++planVersion;
-  $("planning").hidden = !view || !shortlist.length;
+  const active = view && shortlist.length > 0;
+  $("planning").hidden = !active;
+  $("applySection").hidden = !active;
   $("planExport").hidden = true;
-  if ($("planning").hidden) return;
-  const pin = $("pin"),
-    old = priority;
+  $("cutoffExport").hidden = !active || !shortlist.some(exportable);
+  if (!active) return;
+  $("cutoffExport").href = cutoffIcs(shortlist.map((e) => e.id));
+  const pin = $("pin");
   pin.replaceChildren(new Option("No preference", ""));
   for (const e of shortlist) pin.append(new Option(e.title, e.id));
-  pin.value = shortlist.some((e) => e.id === old) ? old : "";
-  const params = new URLSearchParams(shortlist.map((e) => ["id", e.id]));
+  pin.value = shortlist.some((e) => e.id === priority) ? priority : "";
+  const params = query(shortlist.map((e) => e.id));
   params.set("hours", $("gap").value);
   params.set("pin", pin.value);
   try {
@@ -696,31 +774,68 @@ async function drawPlan(shortlist) {
     const link = $("planExport");
     link.hidden = false;
     link.href = ics(plan.keep);
-    link.textContent = "Export " + encount(plan.keep.length) + " ↓";
+    link.textContent = "Export " + count(plan.keep.length) + " ↓";
     $("export").hidden = plan.keep.length === shortlist.length;
     for (const row of document.querySelectorAll("#list .row")) {
-      const reasons = plan.excluded[row.querySelector(".save").dataset.id];
-      const sub = row.querySelector(".topic");
-      if (reasons) {
-        row.classList.add("excluded");
-        sub.textContent = reasons
-          .map(
-            (r) =>
-              (r.reason === "dates" ? "Overlaps " : "Too close to ") +
-              items.find((e) => e.id === r.id).title,
-          )
-          .join(" · ");
-      } else {
-        sub.textContent = "✓ In plan";
-        sub.classList.add("yes");
-      }
+      const reasons = plan.excluded[row.dataset.id];
+      const note = row.querySelector(".planNote");
+      row.classList.toggle("excluded", !!reasons);
+      note.textContent = reasons
+        ? reasons
+            .map(
+              (r) =>
+                (r.reason === "dates" ? "Same weekend as " : "Too close to ") +
+                items.find((e) => e.id === r.id).title,
+            )
+            .join(" · ")
+        : plan.keep.includes(row.dataset.id)
+          ? "✓ Fits your plan"
+          : "";
     }
+    drawApply(shortlist, plan);
   } catch {
-    if (version === planVersion)
-      $("notice").textContent =
-        "Schedule unavailable. All saved events can still be exported.";
+    if (version !== planVersion) return;
+    $("apply").replaceChildren();
+    add($("apply"), "li", "Unavailable. Reload to retry.", "empty");
+    $("notice").textContent =
+      "Schedule unavailable. All saved hackathons can still be exported.";
   }
 }
+
+function setItems(data) {
+  items = data;
+  for (const [id, key] of [
+    ["region", "city"],
+    ["mode", "mode"],
+  ]) {
+    const select = $(id),
+      value = select.value;
+    select.length = 1;
+    for (const v of [...new Set(items.map((e) => e[key]))].sort())
+      select.append(new Option(v, v));
+    select.value = value;
+  }
+}
+async function json(path) {
+  const r = await fetch(path);
+  if (!r.ok) throw Error();
+  return r.json();
+}
+// The server clock moves on while a tab sits in the background.
+async function refresh() {
+  if (document.visibilityState !== "visible" || !items.length) return;
+  try {
+    const data = await json("/events");
+    const facts = (v) =>
+      JSON.stringify(v, (k, x) => (k === "asOf" ? undefined : x));
+    const changed = facts(data) !== facts(items);
+    setItems(data);
+    if (changed) render();
+  } catch {
+    $("notice").textContent = "Could not refresh. Showing the last loaded list.";
+  }
+}
+
 for (const btn of document.querySelectorAll("nav button"))
   btn.onclick = () => navigate(btn.id);
 $("filtersBtn").onclick = () => {
@@ -752,45 +867,33 @@ for (const id of ["prev", "next"])
   };
 $("lookup").oninput = drawSources;
 $("partial").onchange = drawSources;
-$("pin").onchange = () => {
-  priority = $("pin").value;
-  savePlan();
-  render();
-};
-$("gap").onchange = () => {
-  savePlan();
-  render();
-};
-const observer = new ResizeObserver(slideTab);
-for (const el of document.querySelectorAll("nav,nav button"))
-  observer.observe(el);
 
-Promise.all(
-  ["/events", "/features", "/archive"].map(async (path) => {
-    const r = await fetch(path);
-    if (!r.ok) throw Error();
-    return r.json();
-  }),
-)
+Promise.all(["/events", "/features", "/archive"].map(json))
   .then(([data, features, archive]) => {
     $("projects").hidden = !features.search;
     feed = archive;
-    items = data;
-    readSaved();
-    readPlan();
-    for (const [id, key] of [
-      ["region", "city"],
-      ["mode", "mode"],
-    ]) {
-      for (const value of [...new Set(items.map((e) => e[key]))].sort())
-        $(id).append(new Option(value, value));
-    }
+    setItems(data);
+    readStorage();
     $("search").oninput = render;
     for (const name of ["region", "mode", "past", "sort"])
       $(name).onchange = render;
+    for (const btn of $("application").children)
+      btn.onclick = () => {
+        wanted = btn.dataset.value;
+        render();
+      };
+    $("pin").onchange = () => {
+      priority = $("pin").value;
+      savePlan();
+      render();
+    };
+    $("gap").onchange = () => {
+      savePlan();
+      render();
+    };
     $("clear").onclick = reset;
     $("mobile").onclose = () => {
-      for (const b of document.querySelectorAll(".pick"))
+      for (const b of document.querySelectorAll("#list .pick"))
         b.setAttribute(
           "aria-expanded",
           String(
@@ -802,15 +905,28 @@ Promise.all(
       if (!compact.matches) $("mobile").close();
       render();
     };
+    document.addEventListener("keydown", (ev) => {
+      if (
+        ev.key !== "/" ||
+        ev.metaKey ||
+        ev.ctrlKey ||
+        ev.altKey ||
+        $("catalog").hidden ||
+        $("mobile").open ||
+        ev.target.matches("input,select,textarea")
+      )
+        return;
+      ev.preventDefault();
+      $("search").focus();
+    });
+    document.addEventListener("visibilitychange", refresh);
     window.addEventListener("storage", (ev) => {
-      if (ev.key === savedKey || ev.key === planKey || ev.key === null) {
-        readSaved();
-        readPlan();
+      if ([savedKey, planKey, markKey, null].includes(ev.key)) {
+        readStorage();
         render();
       }
     });
     reset();
-    slideTab();
   })
   .catch(() => {
     $("result").textContent =
