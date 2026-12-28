@@ -1,60 +1,38 @@
 #!/bin/sh
-# Reference single-host deploy for the container image. Not run by CI;
-# an operator runs it on the host after reviewing the release.
+# Build, check on a spare loopback port, then swap. The old container is kept
+# stopped as haktwo-previous for ops/rollback.sh. Swapping takes a few seconds
+# of downtime on a single host.
 #
-#   ./ops/deploy.sh                 # build + roll, tag = short git sha
-#   ./ops/deploy.sh 2027-01-05      # explicit tag
-#
-# What it does: builds the image, snapshots the catalog volume, starts
-# the new container alongside nothing (the old one is renamed, not
-# deleted), runs ops/check.py against it, and leaves both containers so
-# ops/rollback.sh is one command.
+#   ops/deploy.sh [TAG]
 set -eu
 
-ROOT=$(cd "$(dirname "$0")/.." && pwd)
-TAG=${1:-$(git -C "$ROOT" rev-parse --short HEAD)}
-IMAGE="haktwo:$TAG"
-DATA_VOLUME=${HAKTWO_VOLUME:-haktwo-data}
+cd "$(dirname "$0")/.."
+TAG=${1:-$(git rev-parse --short HEAD)}
 PORT=${HAKTWO_PORT:-8790}
+SPARE=${HAKTWO_SPARE_PORT:-8791}
+VOLUME=${HAKTWO_VOLUME:-haktwo-data}
 
-cd "$ROOT"
-test -f production.py || {
-    echo "production.py is missing; the WSGI module is required." >&2
-    exit 1
+run() {
+    docker run -d --name "$1" -p "127.0.0.1:$2:8790" -v "$VOLUME:/data" \
+        --restart unless-stopped "haktwo:$TAG" >/dev/null
 }
 
-echo "== build $IMAGE"
-docker build -f ops/Containerfile -t "$IMAGE" .
+docker build -f ops/Containerfile -t "haktwo:$TAG" .
 
-echo "== snapshot catalog"
-STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-mkdir -p backups
-docker run --rm -v "$DATA_VOLUME":/data -v "$PWD/backups":/out busybox \
-    sh -c 'cp /data/events.sqlite /out/pre-deploy-'"$STAMP"'.sqlite 2>/dev/null || true'
+docker rm -f haktwo-check >/dev/null 2>&1 || true
+run haktwo-check "$SPARE"
+trap 'docker rm -f haktwo-check >/dev/null 2>&1 || true' EXIT
+docker exec haktwo-check python3 app.py refresh ||
+    echo "refresh failed; serving the last good feeds" >&2
+sleep 3
+python3 ops/check.py "http://127.0.0.1:$SPARE"
 
-echo "== refresh catalog before first start"
-docker run --rm \
-    -v "$DATA_VOLUME":/srv/haktwo/data \
-    "$IMAGE" \
-    sh -c 'mkdir -p /srv/haktwo/data/catalog && cp -f /srv/haktwo/catalog/*.json /srv/haktwo/data/catalog/ 2>/dev/null || true; python3 app.py refresh || true'
-
-echo "== roll container"
-docker rename haktwo haktwo-previous 2>/dev/null || true
-docker rm -f haktwo-new 2>/dev/null || true
-docker run -d --name haktwo-new \
-    -p 127.0.0.1:"$PORT":8790 \
-    -v "$DATA_VOLUME":/srv/haktwo/data \
-    --restart unless-stopped \
-    "$IMAGE"
-
-echo "== smoke check"
-sleep 2
-if python3 ops/check.py "http://127.0.0.1:$PORT"; then
-    docker stop haktwo-previous 2>/dev/null || true
-    docker rename haktwo-new haktwo
-    echo "deployed $IMAGE; previous container kept as haktwo-previous"
-else
-    echo "check failed; leaving haktwo-new for inspection" >&2
-    echo "run ./ops/rollback.sh to restore" >&2
-    exit 1
+docker rm -f haktwo-previous >/dev/null 2>&1 || true
+if docker inspect haktwo >/dev/null 2>&1; then
+    docker stop haktwo >/dev/null
+    docker rename haktwo haktwo-previous
 fi
+run haktwo "$PORT"
+sleep 3
+python3 ops/check.py "http://127.0.0.1:$PORT"
+echo "haktwo:$TAG is live on 127.0.0.1:$PORT"

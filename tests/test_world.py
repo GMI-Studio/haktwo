@@ -117,6 +117,18 @@ class Merge(Base):
         ical(list(merged.values()))
         cutoff_ical(list(merged.values()), NOW)
 
+    def test_organizer_date_replaces_an_old_directory_date(self):
+        url = "https://wehack.example.org/"
+        own = row("org-wehack", "WEHack 2027", "2027-04-17", url=url)
+        old = row("mlh-wehack", "WEHack", "2027-04-10", url=url)
+        self.put("organizer", [dict(own, provider="Organizer")])
+        self.put("mlh", [old])
+        (event,) = self.combine()
+        self.assertEqual((event["id"], event["start"]), ("org-wehack", "2027-04-17"))
+        self.assertEqual(event["aliases"], ["mlh-wehack"])
+        self.put("mlh", [dict(old, start="2027-02-10", end="2027-02-10")])
+        self.assertEqual(len(self.combine()), 2)
+
     def test_cross_source_duplicate_merges_and_fills_gaps(self):
         self.put("mlh", [row(title="Alpha Hacks 2027", city="München")])
         self.put(

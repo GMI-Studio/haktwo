@@ -163,6 +163,16 @@ def _same(a, b):
             abs((starts[0] - starts[1]).days) <= 1
             and (max(starts) - min(ends)).days <= 1
         )
+    moved = (
+        a["provider"] != b["provider"]
+        and "Organizer" in (a["provider"], b["provider"])
+        and _title(a["title"])[0] == _title(b["title"])[0]
+        and _link(a["url"]) == _link(b["url"])
+        and _cities(a["city"]) & _cities(b["city"])
+        and abs((starts[0] - starts[1]).days) <= 14
+    )
+    if moved:  # A directory still shows old dates; the organizer's own dates win.
+        return True
     if not near:
         return False
     online = a["mode"] == "Online", b["mode"] == "Online"

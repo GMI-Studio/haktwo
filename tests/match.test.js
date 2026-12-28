@@ -272,7 +272,11 @@ test("travel covered or not changes the rating", () => {
   });
   assert.equal(at("none").roi, "medium");
   assert.equal(at("none").reasons[1], "Far, travel not covered");
-  assert.deepEqual(at(undefined), nothing); // one known fact is not enough
+  // Silence about travel is not free travel.
+  assert.deepEqual(at(undefined), {
+    roi: "medium",
+    reasons: ["Matches your level", "Outside your country"],
+  });
 });
 
 test("online events cost no travel", () => {

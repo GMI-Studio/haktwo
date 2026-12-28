@@ -201,6 +201,8 @@ function applyPrefs(next) {
 }
 // The list and panel redraw on save, so find the control again by its place.
 function refocus() {
+  // This runs just after closing. Leave focus alone if it already moved on.
+  if (![document.body, opener.button].includes(document.activeElement)) return;
   const place = $("mobile").open ? $("sheet") : opener.near;
   const at = opener.button.isConnected
     ? opener.button

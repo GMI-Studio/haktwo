@@ -73,3 +73,7 @@ Coverage is strongest in the United States, Canada, the United Kingdom, continen
 ## Historical listings
 
 [Nathan Yan and Adam Issa’s public announcement](https://www.linkedin.com/posts/nathan-yan2008_finding-cool-hackathons-to-go-to-is-hard-activity-7431866056442368001-GwgY) links to a [public sheet](https://docs.google.com/spreadsheets/d/1tTwaqPNF0rjaEaJx6FrzE-N5zAY_2_nv8soSo785nDs/edit#gid=1190787516). The opt-in sync reads three columns of the published table, up to 500 rows. A 501st record signals an oversize sheet. It stores organization handles, dates, hostnames, source row numbers, fetch time and a digest in local SQLite. It never opens event sites or updates the verified catalog. A refresh on December 12, 2026 returned only historical dates. No raw sheet, project archive, browser storage or SQLite file is included in the guide.
+
+## Level, travel, prizes and size
+
+`catalog/insights.json` holds short facts read on each organizer's own 2027 page, with the page address and the date checked. "Beginner" means the page welcomes first-timers or says no experience is needed; "intermediate" means it expects some programming or project experience. Anything the page does not state is left out, never guessed from an event's reputation.

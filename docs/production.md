@@ -1,170 +1,64 @@
-# Haktwo production model
+# Running Haktwo in public
 
-How Haktwo would run for a worldwide audience, and what must be true
-before that happens. This document is a plan, not a report of a live
-deployment: nothing here has been deployed, and the 100k-user figures
-are a capacity model built on local measurements, not a certification.
+Nothing is deployed yet. This describes the setup in `ops/`, what was tested, and what is left before a launch.
 
-## Shape
+## How it runs
 
 ```
-visitor ──TLS──> Caddy (ops/Caddyfile)
-                   │  terminates TLS, sets cache policy, hides /projects
-                   ▼
-              Gunicorn (ops/gunicorn.conf.py)
-                   │  `production:application`, N workers × M threads
-                   ▼
-              in-memory catalog snapshot   ← loaded once at worker boot
-              events.sqlite (volume)       ← rewritten only by refresh
+visitor ── TLS ──> Caddy ──> Gunicorn, 4 workers ──> catalog held in memory
+                                                       ▲
+                             app.py refresh, daily ────┘ files on a volume
 ```
 
-- **Runtime**: Python 3.12 stdlib only, plus Gunicorn as the WSGI
-  server (`ops/requirements.txt`). The container is `ops/Containerfile`
-  (`python:3.12-slim`, non-root uid 10001).
-- **State**: the catalog is read into memory at worker boot; requests
-  never touch SQLite. User state (saved selections) lives in the
-  browser and travels in query strings, so any number of app replicas
-  can serve any request. The only shared mutable file is
-  `events.sqlite`, written exclusively by the daily refresh job.
-- **Edge**: the proxy owns TLS, public caching and route policy. The
-  app binds loopback only (`HAKTWO_BIND=127.0.0.1:8790`; inside the
-  container the published port is mapped to host loopback).
+- `production.py` is read only. It keeps the catalog and its compressed responses in memory, never opens SQLite, and never serves project search or an imported archive.
+- Saved events, the profile and the application kit stay in the visitor's browser. Any number of copies of the server can answer any request.
+- `/events` and static files are the same for everyone and can be cached. `/plan`, `/saved.ics` and `/cutoffs.ics` carry a visitor's saved ids in the address, so they are `no-store`, and the server drops query strings before logging.
+- A refresh keeps the last good feed when a source fails or shrinks. Running workers pick up new files within a minute, with no restart.
 
-## Public route surface
+## Deploy
 
-| Route | Public | Cache policy at the edge |
-| --- | --- | --- |
-| `/`, `/main.js`, `/main.css` | yes | `public, max-age=3600` for assets; HTML `no-store` |
-| `/events`, `/features`, `/archive` | yes | `public, max-age=60, stale-while-revalidate=300` |
-| `/plan`, `/saved.ics`, `/cutoffs.ics` | yes | `no-store` — the query string is the caller's saved selection |
-| POST `/projects` | **no** | 404 at the proxy; the local search archive stays private |
+On a host with Docker and Python 3:
 
-The app sends `Cache-Control: no-store` on everything because it cannot
-distinguish public bytes from private selections; the proxy overrides it
-only for routes that are identical for every visitor (`ops/Caddyfile`).
-`/plan` and both ICS routes must never gain a shared cache entry: their
-query strings carry each visitor's selections.
+```sh
+ops/deploy.sh        # build, refresh, check on a spare port, then swap
+ops/rollback.sh      # put the previous container back
+DOMAIN=guide.example.org caddy run --config ops/Caddyfile
+```
 
-## Capacity assumptions for 100k users
+Refresh once a day, off the hour, from cron:
 
-Measured on this machine (macOS, Python 3.13, development server): the
-catalog is 8 events and `/events` is ~7.5 KB JSON; the full static
-payload is ~60 KB. Both grow with the catalog — 500 events at the same
-density is ~0.5 MB of JSON, which argues for the edge cache and gzip
-above.
+```
+17 4 * * * docker exec haktwo python3 app.py refresh
+```
 
-Working assumptions, stated so they can be challenged:
+Then check the public address. It exits nonzero on a failure:
 
-- 100k registered-equivalent users → ~10–15% daily actives → a peak of
-  roughly **30–60 concurrent visitors** in the busiest minutes
-  (launches and application-deadline weeks are the spiky seasons).
-- Each visitor's session is a handful of reads: one `/` + assets +
-  `/events` + `/features` + `/archive` on load, then `/plan` and ICS
-  fetches per interaction. Say ~10 requests per visit, mostly `/events`.
-- With `max-age=60` on `/events`, repeat and multi-visitor traffic
-  collapses to near-static serving: Gunicorn sees only cache misses and
-  personalized routes.
-- Cost per request: measured locally (see *Measurements*). Even the
-  single-threaded development handler served the mixed workload at
-  hundreds of requests/second on loopback; four Gunicorn workers with
-  threads leave orders of magnitude of headroom for the modeled peak.
-- SQLite is not a read path bottleneck because reads are in-memory;
-  the refresh job is a short single-writer transaction.
+```sh
+python3 ops/check.py https://guide.example.org
+```
 
-**What a local load test cannot show**: TLS handshake cost, real client
-latency, upstream bandwidth, container host CPU share, or the behavior
-of a real edge cache. A loopback run certifies the app's request
-handling only. The contract is explicit that a local load test cannot
-certify 100k real users; treat the numbers as a floor and re-measure on
-the actual host before opening gates 4–5 below.
+Swapping containers takes a few seconds of downtime on one host.
 
-## Launch gates
+## Tested
 
-Ordered; each gate must pass before the next means anything.
+December 28, 2026, on one Mac (Docker Desktop, 4 workers), with 264 events (282 now):
 
-1. **Tests green** — the repo suite plus real-refresh, offline
-   fallback, invalid feed and corrected-deadline coverage from the v2
-   contract.
-2. **Ops checks green locally** — `ops/check.py` passes against the
-   WSGI build, including the required `/events` keys and the
-   no-store cache policy on `/plan`.
-3. **Bounded load test green** — `ops/loadtest.py --seconds 60
-   --concurrency 16` on the deploy host (not a laptop): zero errors,
-   p95 within budget, and a recorded RPS that leaves ≥10× headroom
-   over the modeled peak above.
-4. **Rollback rehearsed** — `ops/rollback.sh` (or the bare-metal
-   equivalent) actually run once on the host before launch day.
-5. **Refresh rehearsed** — `ops/refresh.sh` run once by hand: snapshot
-   created, refresh exits 0, workers reload, `/events` still 200.
-6. **Edge verified** — `ops/check.py https://DOMAIN`: HSTS present,
-   certificate >14 days out, `/projects` 404, `/events` carries the
-   public cache header, ICS downloads carry a filename.
-7. **Baseline saved** — the load-test JSON and check output from the
-   first healthy day stored outside the repo so regressions have a
-   reference.
-
-If any gate fails, the answer is to fix or delay — not to lower a
-measured threshold quietly.
-
-## Deployment
-
-Reference flow on a single Docker host (`ops/deploy.sh` does each step
-and stops on a failed smoke check):
-
-1. Build `haktwo:<sha>` from `ops/Containerfile`.
-2. Snapshot the catalog volume to `backups/pre-deploy-<ts>.sqlite`.
-3. Rename the running container to `haktwo-previous`; start the new
-   image as `haktwo-new` on host loopback with the same data volume.
-4. `python3 ops/check.py http://127.0.0.1:8790` — only on PASS is the
-   new container renamed to `haktwo` and the old one stopped.
-
-The proxy never changes during a roll; the app port is stable, so there
-is no edge cutover to fail.
-
-## Rollback
-
-`ops/rollback.sh` renames `haktwo-previous` back and restarts it —
-seconds, no rebuild. Add `--db` to also restore the newest pre-deploy
-catalog snapshot when the suspect deploy corrupted data rather than
-code. After any rollback, rerun `ops/check.py` and record which gate
-should have caught the problem.
-
-## Refresh and data safety
-
-- **Daily**: `haktwo-refresh.timer` → `ops/refresh.sh` → snapshot DB →
-  `python3 app.py refresh` → `SIGHUP` Gunicorn so preloaded workers
-  re-read the catalog gracefully.
-- **Backups**: pre-refresh snapshots kept 14 days in `backups/`; the
-  deploy script adds `pre-deploy-*` snapshots on top. A restore is a
-  file copy plus a worker reload.
-- **Sources**: refresh failures must leave the last good catalog
-   serving — the app contract already requires deduplication, rollback
-   and source health reporting; `ops/check.py`'s catalog-freshness
-   check surfaces a stalled refresh.
-
-## Measurements
-
-Recorded 2026-12-28 on the author's machine (macOS arm64, Python
-3.13.9) against `python3 app.py serve` — the development handler, which
-serializes connections yet still saturated the bounded run:
-
-| Command | Result |
+| Check | Result |
 | --- | --- |
-| `python3 ops/loadtest.py --seconds 20 --concurrency 8` | 200,000 requests (hit `--max-requests`), 0 errors, ~10,009 req/s; per-route p95 1.0 ms, p99 ≤ 3.3 ms |
-| `python3 ops/check.py http://127.0.0.1:8790` | 16 pass, 1 warn (TLS skipped on http), 1 expected FAIL on `events shape` pending the contract keys (`country`, `provider`, `source`, `applyUrl`) in `/events` |
-| `/events` payload | ~7.5 KB for 8 events |
+| Deploy, deploy again, roll back | `ops/check.py` passed after each |
+| Refresh inside the running container | MLH and Hack Club both updated |
+| `ops/loadtest.py`, 32 connections, 15 s | 4,729 requests/s, 0 errors, p95 15.5 ms |
+| Caddy over HTTPS | Compressed `/events`, `no-store` on `/plan`, `/projects` returns 404 |
+| `/events` | 45 KB compressed |
+| Memory | 47 MB |
 
-Gunicorn 23.0.0 boots cleanly with `ops/gunicorn.conf.py` (4 gthread
-workers, verified against a stub WSGI app). The container image is
-unbuilt locally (daemon not running) and the Caddyfile is reviewed but
-unrun — verify both on the deploy host before gate 4.
+100,000 people opening the site ten times a month is about 23 visits a minute on average. At ten requests a visit, a busy hour with 100 times that traffic is about 390 requests a second, well below what one machine handled here. That is arithmetic from a local test: it leaves out the network, a real host and traffic from around the world.
 
-## Known limits
+## Before a public launch
 
-- No `/healthz` route exists; `ops/check.py` uses `/features` for
-  liveness and `/events` for readiness. A dedicated health route would
-  be a small app change.
-- Caddy does not rate-limit natively; if abuse ever matters, add a
-  rate-limit plugin or move that concern to the edge of your choice.
-- Bare-metal path (`ops/haktwo.service`) is provided alongside the
-  container path; pick one per host, don't run both.
+1. Pick a host and a domain, run `ops/deploy.sh` there, and repeat `ops/check.py` and `ops/loadtest.py` on it.
+2. Decide on MLH. Its terms restrict republishing listings and it has not given permission. To leave it out, refresh with `--provider globalfeed` and delete `mlh.json` from the volume.
+3. Add uptime monitoring, and an alert when the daily refresh exits nonzero.
+4. Add rate limiting at the host or a CDN. The server caps each request but does not limit how many one client sends.
+5. Try it on real phones and in Safari. Browser tests so far run in Chrome.
+

@@ -131,6 +131,9 @@ def build_plan(host, port, seed):
 def worker(host, port, routes, deadline, quota, seed, timeout, out):
     rng = random.Random(seed)
     paths, weights = zip(*routes)
+    # One kept-alive connection per worker, like the proxy in front of Gunicorn.
+    # A new connection per request runs out of local ports after about 16,000.
+    con = HTTPConnection(host, port, timeout=timeout)
     while time.monotonic() < deadline:
         with quota["lock"]:
             if quota["left"] <= 0:
@@ -140,18 +143,18 @@ def worker(host, port, routes, deadline, quota, seed, timeout, out):
         start = time.perf_counter()
         status, size, error = 0, 0, None
         try:
-            con = HTTPConnection(host, port, timeout=timeout)
-            con.request("GET", path)
+            con.request("GET", path, headers={"Accept-Encoding": "gzip"})
             res = con.getresponse()
             body = res.read()
             status, size = res.status, len(body)
-            con.close()
         except (HTTPException, OSError) as exc:
+            con.close()
             error = type(exc).__name__
         elapsed = time.perf_counter() - start
         # First path segment groups the query-string routes for reporting.
         label = path.split("?", 1)[0]
         out.append((label, status, size, elapsed, error))
+    con.close()
 
 
 def report(samples):

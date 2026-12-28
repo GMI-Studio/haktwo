@@ -10,22 +10,13 @@
 	@search path /projects
 	respond @search 404
 
-	reverse_proxy 127.0.0.1:8790
-
-	# Cache policy. The app sends no-store on every response because it
-	# cannot tell public bytes from private selections; the proxy can.
-	# /events and the static assets are identical for every visitor.
-	# /plan, /saved.ics and /cutoffs.ics encode the caller's saved
-	# selection in the query string, so they must stay private.
-	@catalog path /events /features /archive /catalog-health
-	header @catalog Cache-Control "public, max-age=60, stale-while-revalidate=300"
-	@assets path /main.js /main.css /skyline.js /match.js
-	header @assets Cache-Control "public, max-age=3600"
-	@private path /plan /saved.ics /cutoffs.ics
-	header @private Cache-Control "no-store"
+	# The app sets cache headers: shared for the catalog and static files,
+	# no-store for /plan and the calendars, whose query strings carry a
+	# visitor's saved events. Caddy writes no access log unless told to.
+	reverse_proxy {$UPSTREAM:127.0.0.1:8790}
 
 	header {
-		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server

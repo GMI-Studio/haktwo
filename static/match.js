@@ -262,10 +262,16 @@
       else if (home) add(1, "In your country");
     }
     if (away && MODES.includes(e.mode)) {
+      const abroadOnly = abroad && e.mode === "In person";
       if (insight.travel === "covered") add(1, "Travel covered");
-      else if (insight.travel === "partial") add(1, "Travel partly covered");
       else if (insight.travel === "none")
         add(-1, abroad ? "Far, travel not covered" : "Travel not covered");
+      else {
+        // A trip abroad costs something even when the organizer is silent.
+        if (abroadOnly && !facts.some((f) => f.block))
+          add(-1, "Outside your country");
+        if (insight.travel === "partial") add(1, "Travel partly covered");
+      }
     }
 
     const theirs = LEVELS.indexOf(insight.level);
