@@ -1,4 +1,4 @@
-# MLH terms do not allow redistribution. Each user fetches it by refreshing.
+# MLH listings are fetched by refresh, never committed.
 mlh.json
 # Local refresh state.
 *.status

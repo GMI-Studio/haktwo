@@ -17,7 +17,7 @@ import os
 import re
 import tempfile
 import unicodedata
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -36,6 +36,10 @@ from events import (
 DIRECTORY = ROOT / "catalog"
 # The only modules refresh may import. Earlier names win when two list an event.
 ADAPTERS = ("mlh", "globalfeed")
+INSIGHT_CHOICES = {
+    "level": ("beginner", "intermediate", "advanced"),
+    "travel": ("covered", "partial", "none"),
+}
 META = ["country", "source", "provider", "applyUrl"]
 MAX_BYTES = 8_000_000
 MAX_ROWS = 5000
@@ -263,6 +267,47 @@ def _links(directory):
     return links, len(data) - len(links)
 
 
+def _insight(raw):
+    """Validate one insights.json entry. Organizer facts only, all but two optional."""
+    if not isinstance(raw, dict):
+        raise ValueError("Expected an object")
+    date.fromisoformat(raw["checked"])
+    fact = {"url": clean(raw["url"], "url"), "checked": raw["checked"]}
+    public_url(fact["url"])
+    for name, choices in INSIGHT_CHOICES.items():
+        if raw.get(name):
+            if raw[name] not in choices:
+                raise ValueError(f"Unknown {name}")
+            fact[name] = raw[name]
+    for name, limit in (("levelWhy", 80), ("prizes", 60)):
+        if raw.get(name):
+            fact[name] = clean(raw[name], name)
+            if len(fact[name]) > limit:
+                raise ValueError(f"Long {name}")
+    if raw.get("size") is not None:
+        if type(raw["size"]) is not int or not 1 <= raw["size"] <= 100000:
+            raise ValueError("Invalid size")
+        fact["size"] = raw["size"]
+    if len(fact) == 2:
+        raise ValueError("No facts")
+    return fact
+
+
+def _insights(directory):
+    """Return usable insights.json entries by event ID. A bad entry is skipped."""
+    try:
+        data = _read(Path(directory) / "insights.json")
+    except (OSError, ValueError):
+        return {}
+    found = {}
+    for key, raw in data.items() if isinstance(data, dict) else ():
+        try:
+            found[key] = _insight(raw)
+        except (KeyError, TypeError, ValueError):
+            continue
+    return found
+
+
 def _registry(directory):
     try:
         entries = _read(Path(directory) / "registry.json")["events"]
@@ -471,7 +516,8 @@ def compile_rows(local_events, raw_rows, now=None, registry=None):
 
 def combine(local_events, directory=DIRECTORY, now=None):
     """Return reviewed events plus last-good listings. Never writes."""
-    return _merge(
+    insights = _insights(directory)
+    merged = _merge(
         local_events,
         _organizer_rows(directory),
         _provider_rows(directory),
@@ -479,6 +525,10 @@ def combine(local_events, directory=DIRECTORY, now=None):
         _links(directory)[0],
         _now(now),
     )
+    for event in merged:
+        ids = (event["id"], *event["aliases"])
+        event["insight"] = next((insights[i] for i in ids if i in insights), None)
+    return merged
 
 
 # Refresh

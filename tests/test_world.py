@@ -203,6 +203,95 @@ class Merge(Base):
             world.health(self.dir, NOW)["links"], {"count": 2, "invalid": 1}
         )
 
+    def test_mlh_public_rows_send_to_mlh_while_reviewed_rows_keep_organizer_links(self):
+        local = self.local()
+        self.put(
+            "mlh",
+            [
+                row(
+                    "mlh-external",
+                    "External Hacks 2027",
+                    url="https://externalhacks.org/",
+                    source="https://www.mlh.com/events/external-hacks-2027",
+                    applyUrl="https://externalhacks.org/apply",
+                    eligibility="MLH listing tags: High School",
+                ),
+                row(
+                    "mlh-hackday",
+                    "Global Hack Day 2027",
+                    city="Hamburg",
+                    url="https://events.mlh.io/events/12345-global-hack-day",
+                    source="https://www.mlh.com/events/global-hack-day-2027",
+                    eligibility="MLH listing tags: Beginner",
+                ),
+                row(
+                    "mlh-mchacks-14",
+                    "McHacks",
+                    "2027-01-16",
+                    city="Montreal",
+                    region="QC",
+                    country="CA",
+                    zone="America/Toronto",
+                    url="https://mchacks.ca/",
+                    source="https://www.mlh.com/events/mchacks-14",
+                    eligibility="MLH listing tags: College",
+                ),
+                row(
+                    "mlh-org-dup",
+                    "Zurich Open 2027",
+                    city="Zurich",
+                    region="ZH",
+                    country="CH",
+                    zone="Europe/Zurich",
+                    url="https://zurichopen.ch/",
+                    source="https://www.mlh.com/events/zurich-open-2027",
+                    eligibility="MLH listing tags: University",
+                ),
+            ],
+        )
+        self.put(
+            "organizer",
+            [
+                row(
+                    "org-zurich",
+                    "Zurich Open 2027",
+                    city="Zurich",
+                    region="ZH",
+                    country="CH",
+                    zone="Europe/Zurich",
+                    provider="Organizer",
+                    url="https://zurichopen.ch/",
+                    source="https://zurichopen.ch/",
+                    applyUrl="https://zurichopen.ch/apply",
+                    eligibility="University students",
+                )
+            ],
+        )
+        merged = by_id(self.combine(local))
+        ext = merged["mlh-external"]
+        self.assertEqual(ext["url"], "https://www.mlh.com/events/external-hacks-2027")
+        self.assertEqual(
+            ext["source"], "https://www.mlh.com/events/external-hacks-2027"
+        )
+        self.assertEqual(ext["applyUrl"], "")
+        self.assertEqual(ext["eligibility"], "")
+
+        hackday = merged["mlh-hackday"]
+        self.assertEqual(
+            hackday["url"], "https://events.mlh.io/events/12345-global-hack-day"
+        )
+        self.assertEqual(hackday["applyUrl"], "")
+        self.assertEqual(hackday["eligibility"], "")
+
+        # Reviewed local and organizer records win over MLH duplicates and keep organizer links.
+        self.assertEqual(merged["mc14"]["url"], "https://mchacks.ca/")
+        self.assertIn("CEGEP", merged["mc14"]["eligibility"])
+        self.assertEqual(merged["org-zurich"]["url"], "https://zurichopen.ch/")
+        self.assertEqual(
+            merged["org-zurich"]["applyUrl"], "https://zurichopen.ch/apply"
+        )
+        self.assertEqual(merged["org-zurich"]["eligibility"], "University students")
+
 
 class Refresh(Base):
     def saved(self, name="mlh"):
@@ -316,6 +405,31 @@ class Refresh(Base):
         self.assertEqual(state["globalfeed"]["status"], "stale")
         self.assertEqual(state["organizer"]["status"], "missing")
         self.assertEqual(len(self.combine()), 1)
+
+
+class InsightTest(unittest.TestCase):
+    def test_organizer_facts_attach_through_aliases_and_bad_entries_are_skipped(self):
+        proof = {"url": "https://alpha.example.org/faq", "checked": "2026-12-28"}
+        good = {**proof, "level": "beginner", "levelWhy": "No experience", "size": 500}
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            feeds = {
+                "mlh": [row(), row("mlh-beta", "Beta Jam", city="Bonn")],
+                "globalfeed": [row("globalfeed-alpha")],
+                "insights": {
+                    "globalfeed-alpha": good,
+                    "mlh-beta": {**proof, "level": "expert"},
+                },
+            }
+            for name, data in feeds.items():
+                (directory / f"{name}.json").write_text(json.dumps(data))
+            found = {e["title"]: e for e in world.combine([], directory, NOW)}
+            self.assertEqual(found["Alpha Hacks"]["insight"], good)
+            self.assertIsNone(found["Beta Jam"]["insight"])
+            for broken in ("[]", "{", '{"mlh-alpha": 3}'):
+                (directory / "insights.json").write_text(broken)
+                rows = world.combine([], directory, NOW)
+                self.assertEqual([e["insight"] for e in rows], [None, None])
 
 
 if __name__ == "__main__":

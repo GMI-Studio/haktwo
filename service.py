@@ -20,6 +20,7 @@ PUBLIC_CATALOG_FILES = (
     "organizer.json",
     "globalfeed.json",
     "links.json",
+    "insights.json",
     "mlh.json",
     "registry.json",
 )
