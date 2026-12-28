@@ -5,3 +5,5 @@ __pycache__/
 .ruff_cache/
 docs/*.webm
 catalog/*.status
+.vercel
+.env*
