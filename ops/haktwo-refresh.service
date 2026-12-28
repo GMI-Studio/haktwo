@@ -1,0 +1,18 @@
+# Daily catalog refresh job; triggered by haktwo-refresh.timer.
+# Copy to /etc/systemd/system/haktwo-refresh.service.
+# For a container install, add a drop-in setting
+#   Environment=HAKTWO_CONTAINER=haktwo
+[Unit]
+Description=Refresh the Haktwo catalog from its sources
+After=network-online.target haktwo.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=haktwo
+Group=haktwo
+WorkingDirectory=/srv/haktwo
+ExecStart=/srv/haktwo/ops/refresh.sh
+# Never stampede the upstream sources.
+TimeoutStartSec=300
+Nice=10

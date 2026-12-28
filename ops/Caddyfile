@@ -1,0 +1,33 @@
+# TLS reverse proxy for Haktwo. Set DOMAIN before starting:
+#   DOMAIN=guide.example.com caddy run --config ops/Caddyfile
+# Caddy obtains and renews the certificate itself; the app stays on
+# loopback and never sees plaintext internet traffic.
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	# The local project search must never be reachable from outside;
+	# block it here as well as in the app.
+	@search path /projects
+	respond @search 404
+
+	reverse_proxy 127.0.0.1:8790
+
+	# Cache policy. The app sends no-store on every response because it
+	# cannot tell public bytes from private selections; the proxy can.
+	# /events and the static assets are identical for every visitor.
+	# /plan, /saved.ics and /cutoffs.ics encode the caller's saved
+	# selection in the query string, so they must stay private.
+	@catalog path /events /features /archive
+	header @catalog Cache-Control "public, max-age=60, stale-while-revalidate=300"
+	@assets path /main.js /main.css
+	header @assets Cache-Control "public, max-age=3600"
+	@private path /plan /saved.ics /cutoffs.ics
+	header @private Cache-Control "no-store"
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

@@ -1,0 +1,31 @@
+# Bare-metal install: systemd unit for Gunicorn serving Haktwo.
+# Copy to /etc/systemd/system/haktwo.service, then:
+#   systemctl daemon-reload && systemctl enable --now haktwo
+# Expects the checkout at /srv/haktwo and gunicorn in /opt/haktwo-venv.
+[Unit]
+Description=Haktwo event guide (Gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=haktwo
+Group=haktwo
+WorkingDirectory=/srv/haktwo
+Environment=HAKTWO_BIND=127.0.0.1:8790
+Environment=HAKTWO_PIDFILE=/srv/haktwo/run/gunicorn.pid
+ExecStartPre=/bin/mkdir -p /srv/haktwo/run
+ExecStart=/opt/haktwo-venv/bin/gunicorn -c ops/gunicorn.conf.py production:application
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=3
+
+# The app only needs its checkout and database.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/haktwo/events.sqlite /srv/haktwo/backups /srv/haktwo/run
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

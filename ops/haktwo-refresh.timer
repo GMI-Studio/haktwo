@@ -1,0 +1,12 @@
+# Copy to /etc/systemd/system/haktwo-refresh.timer, then:
+#   systemctl daemon-reload && systemctl enable --now haktwo-refresh.timer
+[Unit]
+Description=Daily Haktwo catalog refresh
+
+[Timer]
+# 04:17 UTC daily; off the hour to be polite to upstream sources.
+OnCalendar=*-*-* 04:17:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
