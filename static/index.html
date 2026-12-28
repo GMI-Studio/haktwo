@@ -3,14 +3,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Haktwo · Hackathon guide</title>
-  <link rel="stylesheet" href="main.css" /><link rel="icon" href="data:," />
+  <link rel="stylesheet" href="/main.css" /><link rel="icon" href="data:," />
+  <a id="skip" href="#list">Skip to results</a>
   <header class="inner">
     <strong class="brand"
       ><svg viewBox="0 0 32 32" aria-hidden="true">
         <path d="M1 1h9v10h12V1h9v13h-5v4h5v13h-9V21H10v10H1V18h5v-4H1z" /></svg
       >haktwo</strong
     >
-    <nav aria-label="Events">
+    <nav aria-label="Views">
       <button id="browse" aria-pressed="true">Explore</button>
       <button id="saved" aria-pressed="false">
         Saved <span id="savedCount">0</span>
@@ -31,9 +32,22 @@
             ><input
               id="search"
               type="search"
-              aria-label="Search by name, venue, topic or eligibility"
+              aria-label="Search by name, city, country, venue, topic or eligibility"
+              aria-keyshortcuts="/"
               placeholder="City, topic, event…"
           /></label>
+          <button
+            class="filter"
+            id="forYou"
+            aria-expanded="false"
+            aria-haspopup="dialog"
+            hidden
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20">
+              <circle cx="10" cy="6" r="4" />
+              <path d="M2 19c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5" /></svg
+            ><span>For you</span>
+          </button>
           <button
             class="filter"
             id="filtersBtn"
@@ -44,24 +58,62 @@
               <path d="M1 6h10m4 0h4M1 14h4m4 0h10" />
               <circle cx="13" cy="6" r="2" />
               <circle cx="7" cy="14" r="2" /></svg
-            >Filters
+            >Filters<span id="filterCount" hidden></span>
           </button>
         </div>
       </div>
       <div id="filters" hidden>
-        <select id="region" aria-label="Location">
-          <option value="">All locations</option>
-        </select>
-        <select id="mode" aria-label="Format">
-          <option value="">All formats</option>
-        </select>
-        <select id="sort" aria-label="Sort">
-          <option value="date">Soonest first</option>
-          <option value="az">A to Z</option>
-          <option value="checked">Last checked</option>
-        </select>
-        <label><input type="checkbox" id="past" /> Include past</label
-        ><button id="clear">Reset filters</button>
+        <div id="application" role="group" aria-label="Filter by application">
+          <button data-value="" aria-pressed="true">All</button>
+          <button data-value="possible" aria-pressed="false">
+            Upcoming deadlines
+          </button>
+          <button data-value="unknown" aria-pressed="false">
+            No cutoff listed
+          </button>
+          <button data-value="closed" aria-pressed="false">Closed</button>
+        </div>
+        <div class="fields">
+          <select id="country" aria-label="Country">
+            <option value="">All countries</option>
+          </select>
+          <select id="region" aria-label="City">
+            <option value="">All cities</option>
+          </select>
+          <select id="topic" aria-label="Topic">
+            <option value="">All topics</option>
+          </select>
+          <select id="mode" aria-label="Format">
+            <option value="">All formats</option>
+          </select>
+          <select id="level" aria-label="Level" hidden>
+            <option value="">All levels</option>
+          </select>
+          <select
+            id="roi"
+            aria-label="ROI for you"
+            title="What suits you, against distance, dates and level"
+            hidden
+          >
+            <option value="">Any ROI</option>
+            <option value="high">High ROI for you</option>
+            <option value="medium">Medium ROI for you</option>
+            <option value="low">Low ROI for you</option>
+          </select>
+          <select id="provider" aria-label="Source">
+            <option value="">All sources</option>
+          </select>
+          <select id="sort" aria-label="Sort">
+            <option value="match" hidden disabled>For you</option>
+            <option value="cutoff" selected>Next deadline</option>
+            <option value="date">Soonest first</option>
+            <option value="az">A to Z</option>
+            <option value="checked">Last checked</option>
+          </select>
+          <label class="tick"
+            ><input type="checkbox" id="past" /> Include past</label
+          ><button id="clear" class="link">Reset filters</button>
+        </div>
       </div>
       <div
         id="weeks"
@@ -84,20 +136,35 @@
           </select></label
         >
         <div class="exports">
-          <a id="export" download>All saved ↓</a
+          <a id="export" download hidden>All saved ↓</a
           ><a id="planExport" class="cta" download hidden></a>
         </div>
       </div>
       <p id="notice" role="status"></p>
       <div class="board">
-        <section>
-          <div class="sectionHead">
-            <h2 id="result" aria-live="polite">Loading events…</h2>
-            <small id="dates"></small>
-          </div>
-          <div id="list"></div>
-        </section>
-        <aside aria-label="Selected event"><div id="detail"></div></aside>
+        <div class="main">
+          <section id="applySection" aria-labelledby="applyTitle" hidden>
+            <div class="sectionHead">
+              <h2 id="applyTitle" tabindex="-1">Apply next</h2>
+              <a id="cutoffExport" class="quiet" download hidden>Deadlines ↓</a>
+            </div>
+            <div id="applyKit" class="kit"></div>
+            <ol id="apply"></ol>
+          </section>
+          <section aria-labelledby="result">
+            <div class="sectionHead">
+              <h2 id="result" aria-live="polite">Loading hackathons…</h2>
+              <small id="dates"></small>
+            </div>
+            <p id="hint" hidden></p>
+            <div id="list" tabindex="-1"></div>
+            <div id="more" hidden>
+              <small id="moreCount"></small
+              ><button id="moreBtn" class="quiet">Show more ↓</button>
+            </div>
+          </section>
+        </div>
+        <aside aria-label="Selected hackathon"><div id="detail"></div></aside>
       </div>
     </div>
     <div id="research" hidden>
@@ -121,7 +188,7 @@
           <option value="any">Any word</option>
           <option value="all">All words</option>
         </select>
-        <select aria-label="Past event" id="competition"></select>
+        <select aria-label="Past hackathon" id="competition"></select>
       </div>
       <div class="sectionHead">
         <h2 id="matches" aria-live="polite"></h2>
@@ -133,35 +200,166 @@
       </div>
     </div>
     <div id="sources" hidden>
-      <div class="heading">
-        <h1>Sources</h1>
-        <a id="sourceLink" target="_blank" rel="noopener noreferrer"
-          >Original sheet ↗</a
-        >
-      </div>
-      <p id="byline"></p>
-      <div class="finder">
-        <input
-          type="search"
-          id="lookup"
-          aria-label="Find a listing"
-          placeholder="Find a listing…"
-        /><label><input id="partial" type="checkbox" /> Month only</label>
-      </div>
+      <div class="heading"><h1>Sources</h1></div>
       <div class="sectionHead">
-        <h2 id="sourceCount" aria-live="polite"></h2>
-        <small id="fetchDate"></small>
+        <h2 id="providerCount"></h2>
+        <small id="catalogDate"></small>
       </div>
-      <div id="history"></div>
+      <div id="providers"></div>
+      <div id="sheetArchive" hidden>
+        <div class="sectionHead">
+          <h2>Public sheet</h2>
+          <a
+            id="sourceLink"
+            class="quiet"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Original sheet ↗</a
+          >
+        </div>
+        <p id="byline"></p>
+        <div class="finder">
+          <input
+            type="search"
+            id="lookup"
+            aria-label="Find a listing"
+            placeholder="Find a listing…"
+          /><label class="tick"
+            ><input id="partial" type="checkbox" /> Month only</label
+          >
+        </div>
+        <div class="sectionHead">
+          <h2 id="sourceCount" aria-live="polite"></h2>
+          <small id="fetchDate"></small>
+        </div>
+        <div id="history"></div>
+      </div>
     </div>
     <footer>
       <span>Rayan Ali &nbsp; + &nbsp; Hamzah Ali</span
       ><span id="note">Confirm dates with organizers</span>
     </footer>
   </main>
-  <dialog id="mobile">
-    <form method="dialog"><button>Close ×</button></form>
+  <dialog id="mobile" aria-label="Selected hackathon">
+    <form class="close" method="dialog"><button>Close ×</button></form>
     <div id="sheet"></div>
   </dialog>
-  <script src="main.js"></script>
+  <dialog id="profile" aria-labelledby="profileTitle">
+    <form class="close" method="dialog"><button>Close ×</button></form>
+    <form id="prefs">
+      <h2 id="profileTitle">About you</h2>
+      <div class="sectionHead">
+        <h3>What suits you</h3>
+        <button type="button" id="prefClear" class="link">Clear</button>
+      </div>
+      <div class="ask">
+        <label
+          >Country
+          <select id="prefCountry">
+            <option value="">Anywhere</option>
+          </select></label
+        >
+        <label
+          >City
+          <input id="prefCity" maxlength="80" placeholder="Toronto" autocomplete="off"
+        /></label>
+        <label
+          >Format
+          <select id="prefMode">
+            <option value="">Any format</option>
+            <option>In person</option>
+            <option>Hybrid</option>
+            <option>Online</option>
+          </select></label
+        >
+        <label
+          >Interests
+          <input id="prefInterests" maxlength="200" placeholder="AI, health" autocomplete="off"
+        /></label>
+        <label
+          >You are in
+          <select id="prefStage">
+            <option value="">Not set</option>
+            <option value="school">High school</option>
+            <option value="university">University</option>
+            <option value="other">Neither</option>
+          </select></label
+        >
+        <label
+          >Your level
+          <select id="prefLevel">
+            <option value="">Not set</option>
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="advanced">Advanced</option>
+          </select></label
+        >
+        <label
+          >How far you’d go
+          <select id="prefTravel">
+            <option value="">Not set</option>
+            <option value="city">My city</option>
+            <option value="country">My country</option>
+            <option value="anywhere">Anywhere</option>
+          </select></label
+        >
+        <label
+          >Free from
+          <input id="prefFrom" type="date"
+        /></label>
+        <label
+          >Until
+          <input id="prefUntil" type="date"
+        /></label>
+      </div>
+      <div class="sectionHead">
+        <h3>For applications</h3>
+        <button type="button" id="kitClear" class="link">Clear</button>
+      </div>
+      <div class="ask">
+        <label
+          >Name
+          <input id="kitName" maxlength="100" autocomplete="name"
+        /></label>
+        <label
+          >Email
+          <input id="kitEmail" maxlength="254" inputmode="email" autocapitalize="off" autocomplete="email" spellcheck="false"
+        /></label>
+        <label
+          >School
+          <input id="kitSchool" maxlength="120" autocomplete="organization"
+        /></label>
+        <label
+          >Program and year
+          <input id="kitProgram" maxlength="120" autocomplete="off"
+        /></label>
+        <label
+          >GitHub
+          <input id="kitGithub" maxlength="300" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"
+        /></label>
+        <label
+          >LinkedIn
+          <input id="kitLinkedin" maxlength="300" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"
+        /></label>
+        <label class="wide"
+          >Résumé link
+          <input id="kitResume" maxlength="300" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false"
+        /></label>
+        <label class="wide"
+          >Why I want to attend
+          <textarea id="kitAbout" maxlength="1500" rows="3"></textarea></label
+        >
+        <label class="wide"
+          >A project I’m proud of
+          <textarea id="kitProject" maxlength="1500" rows="3"></textarea></label
+        >
+      </div>
+      <div class="save-bar">
+        <button class="cta">Save</button><small>Stays in this browser</small>
+      </div>
+    </form>
+  </dialog>
+  <script src="/skyline.js"></script>
+  <script src="/match.js"></script>
+  <script src="/main.js"></script>
 </html>

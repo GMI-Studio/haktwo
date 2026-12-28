@@ -1,0 +1,1274 @@
+{
+ "conu11": {
+  "travel": "partial",
+  "url": "https://www.conuhacks.io/",
+  "checked": "2026-12-28"
+ },
+ "delta13": {
+  "level": "beginner",
+  "levelWhy": "First-time hackers welcome at any experience level",
+  "url": "https://www.deltahacks.com/",
+  "checked": "2026-12-28",
+  "size": 600
+ },
+ "hackcanada27": {
+  "level": "beginner",
+  "levelWhy": "First-time hackers are very welcome — no experience needed",
+  "travel": "partial",
+  "url": "https://hackcanada.org/",
+  "checked": "2026-12-28"
+ },
+ "hackclub-r9biny-35541e": {
+  "url": "https://ahs.phoenixbot.org/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "illinois27": {
+  "level": "beginner",
+  "levelWhy": "No prior coding experience needed; all skill levels welcome",
+  "travel": "partial",
+  "url": "https://hackillinois.org/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "makeuoft27": {
+  "level": "beginner",
+  "levelWhy": "All experience levels; beginners to experts welcome",
+  "url": "https://makeuoft.ca/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "mc14": {
+  "level": "beginner",
+  "levelWhy": "None in particular: beginners and pros both welcome",
+  "travel": "none",
+  "size": 750,
+  "url": "https://mchacks.ca/",
+  "checked": "2026-12-28"
+ },
+ "organizer-24h-bordeaux-2027": {
+  "level": "beginner",
+  "levelWhy": "No chemistry skills needed; mixed backgrounds welcome",
+  "size": 150,
+  "url": "https://24hinnovation.u-bordeaux.fr/",
+  "checked": "2026-12-28"
+ },
+ "organizer-air-challenge-2027": {
+  "url": "https://altoflyhackathon.com/",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "MX"
+  ],
+  "group": "University students in the Tijuana area"
+ },
+ "organizer-almaden-hacks-2027": {
+  "level": "beginner",
+  "levelWhy": "All experience levels welcome; no experience needed",
+  "url": "https://www.almadenhacks.com/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-barcelona-hackathon-2027": {
+  "level": "beginner",
+  "levelWhy": "First-timers are welcome",
+  "prizes": "€10,000+ in prizes",
+  "size": 200,
+  "url": "https://www.barcelonahackathon.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-beachhack-8": {
+  "prizes": "₹15 lakh+ prize pool",
+  "url": "https://www.beachhack.in/",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "IN"
+  ]
+ },
+ "organizer-beacon-hacks-2027": {
+  "level": "beginner",
+  "levelWhy": "No experience needed",
+  "url": "https://www.beaconhacks.com/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-beyond-prompt-2027": {
+  "level": "beginner",
+  "levelWhy": "Beginners welcome; no-code tools allowed",
+  "prizes": "Up to A$500K in prizes & partner perks",
+  "url": "https://www.fundexglobal.vc/hackathon",
+  "checked": "2026-12-28"
+ },
+ "organizer-bitehack-ix": {
+  "level": "beginner",
+  "levelWhy": "Any student into programming, any experience level",
+  "url": "https://bitehack.best.krakow.pl/",
+  "checked": "2026-12-28"
+ },
+ "organizer-bloomhack-2027": {
+  "level": "beginner",
+  "levelWhy": "No hackathon experience needed; first-time hackers welcome",
+  "travel": "partial",
+  "size": 150,
+  "url": "https://bloomhack.wecs.uk/",
+  "checked": "2026-12-28",
+  "group": "Women and non-binary students"
+ },
+ "organizer-boilermake-xiv": {
+  "level": "beginner",
+  "levelWhy": "No experience or technical background required",
+  "travel": "none",
+  "prizes": "$4000+ in prizes",
+  "size": 500,
+  "url": "https://boilermake.org/",
+  "checked": "2026-12-28"
+ },
+ "organizer-brebeufhx-10": {
+  "level": "beginner",
+  "levelWhy": "No experience needed; prizes and challenges for beginners",
+  "prizes": "exclusive challenges and prizes for beginners",
+  "url": "https://brebeufhackathon.com/",
+  "checked": "2026-12-28",
+  "stage": "school",
+  "countries": [
+   "CA"
+  ],
+  "group": "Quebec high school and CÉGEP students"
+ },
+ "organizer-checkpoint-1": {
+  "level": "beginner",
+  "levelWhy": "Free, beginner-friendly hackathons for teens 13 to 18",
+  "url": "https://checkpointhacks.org/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-checkpoint-hanoi-2027": {
+  "level": "beginner",
+  "levelWhy": "Built for beginners; welcomes everyone",
+  "prizes": "Pro 3 months 1st, 1 month 2nd; Starter 1 month 3rd",
+  "url": "https://hanoi.checkpointhacks.org/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-cloudfest-hackathon-2027": {
+  "travel": "none",
+  "url": "https://hackathon.cloudfest.com/faq-hackathon/",
+  "checked": "2026-12-28"
+ },
+ "organizer-convergence-1-2027": {
+  "level": "beginner",
+  "levelWhy": "First-timers can join; beginners are welcome",
+  "prizes": "$50K+ in prizes",
+  "url": "https://convergence1.tech/",
+  "checked": "2026-12-28"
+ },
+ "organizer-crimsoncode-2027": {
+  "level": "beginner",
+  "levelWhy": "Every experience level welcome; first-timers encouraged",
+  "url": "https://wsu-acm.github.io/crimsoncode/",
+  "checked": "2026-12-28"
+ },
+ "organizer-cruzhacks-2027": {
+  "level": "beginner",
+  "levelWhy": "No experience is required; first-timer prize category",
+  "url": "https://cruzhacks.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-cs-network-metz-2027": {
+  "level": "intermediate",
+  "levelWhy": "Technical use cases; teams also need non-coders",
+  "travel": "partial",
+  "prizes": "Over €2,000 cash plus €2,000 in gifts",
+  "size": 60,
+  "url": "https://hackathon.rezo-rm.fr/",
+  "checked": "2026-12-28",
+  "group": "Mostly CentraleSupélec students"
+ },
+ "organizer-cs-network-rennes-2027": {
+  "level": "intermediate",
+  "levelWhy": "Technical use cases; teams also need non-coders",
+  "travel": "partial",
+  "prizes": "Over €2,000 cash plus €2,000 in gifts",
+  "size": 60,
+  "url": "https://hackathon.rezo-rm.fr/",
+  "checked": "2026-12-28",
+  "group": "Mostly CentraleSupélec students"
+ },
+ "organizer-cs-network-saclay-2027": {
+  "level": "intermediate",
+  "levelWhy": "Technical use cases; teams also need non-coders",
+  "travel": "partial",
+  "prizes": "Over €2,000 cash plus €2,000 in gifts",
+  "size": 60,
+  "url": "https://hackathon.rezo-rm.fr/",
+  "checked": "2026-12-28",
+  "group": "Mostly CentraleSupélec students"
+ },
+ "organizer-cslabs-namur-2027": {
+  "prizes": "Innovation, technique and public-vote prizes",
+  "url": "https://hackathon.cslabs.be/",
+  "checked": "2026-12-28"
+ },
+ "organizer-cuhackit-27": {
+  "level": "beginner",
+  "levelWhy": "Seasoned hackers and first-event builders both welcome",
+  "url": "https://cuhack.it/",
+  "checked": "2026-12-28"
+ },
+ "organizer-datahacks-2027": {
+  "level": "beginner",
+  "levelWhy": "No experience required; beginner workshops offered",
+  "travel": "partial",
+  "prizes": "$20K+ in prizes",
+  "size": 500,
+  "url": "https://datahacks.ds3ucsd.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-defence-slovakia-2027": {
+  "level": "beginner",
+  "levelWhy": "No defence expertise needed; mentors bring domain knowledge",
+  "prizes": "No cash prizes",
+  "size": 150,
+  "url": "https://innovationdeftechhub.sk/",
+  "checked": "2026-12-28"
+ },
+ "organizer-defy-27": {
+  "prizes": "₹20 Lakh+",
+  "size": 1000,
+  "url": "https://defy.daocommunity.in/",
+  "checked": "2026-12-28"
+ },
+ "organizer-deloitte-spark-2027": {
+  "travel": "none",
+  "url": "https://jobs.smartrecruiters.com/deloittenordic/744000166972394",
+  "checked": "2026-12-28"
+ },
+ "organizer-diamondhacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Hackers of any experience levels are welcome",
+  "url": "https://diamondhacks.acmucsd.com/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-diu-patwari-hackathon-2027": {
+  "prizes": "৳25,000 for the hackathon",
+  "url": "https://dmipn-fest-2027.diucpc.com/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-dotslash-10": {
+  "prizes": "Total prize pool ₹1,25,000",
+  "url": "https://hackatdotslash.co.in/",
+  "checked": "2026-12-28"
+ },
+ "organizer-eap-civic-2027": {
+  "travel": "covered",
+  "prizes": "Expected avg EUR 10,000 per winner; max 12,000",
+  "url": "https://ict.eapcivilsociety.eu/en",
+  "checked": "2026-12-28",
+  "group": "EaP citizens and EU developers or designers"
+ },
+ "organizer-eaq-quantum-bridge-2027": {
+  "level": "beginner",
+  "levelWhy": "Any field; motivated beginners are welcome",
+  "url": "https://bridge.eaq.events/",
+  "checked": "2026-12-28"
+ },
+ "organizer-earth-hacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Beginners welcome; all skill levels",
+  "size": 200,
+  "url": "https://earthhacks.dev",
+  "checked": "2026-12-28"
+ },
+ "organizer-edth-delft-2027": {
+  "size": 200,
+  "url": "https://events.eurodefense.tech/delft-2027",
+  "checked": "2026-12-28"
+ },
+ "organizer-eeml-hack-2027": {
+  "level": "beginner",
+  "levelWhy": "No prior AI experience needed; varied experience welcome",
+  "url": "https://www.hackathon.eeml.eu/faq",
+  "checked": "2026-12-28"
+ },
+ "organizer-ellehacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Beginner-friendly; zero coding experience welcome",
+  "url": "https://ellehacks.com/",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "CA",
+   "US",
+   "MX"
+  ],
+  "group": "Women and gender-diverse students"
+ },
+ "organizer-ensembleai-2027": {
+  "url": "https://ensembleaihackathon.pl/index.html",
+  "checked": "2026-12-28",
+  "countries": [
+   "PL"
+  ]
+ },
+ "organizer-esa-xr-2027": {
+  "travel": "partial",
+  "url": "https://xr.esa.int/hackathon/",
+  "checked": "2026-12-28",
+  "countries": [
+   "AT",
+   "BE",
+   "CH",
+   "CZ",
+   "DE",
+   "DK",
+   "EE",
+   "ES",
+   "FI",
+   "FR",
+   "GB",
+   "GR",
+   "HU",
+   "IE",
+   "IT",
+   "LT",
+   "LU",
+   "LV",
+   "NL",
+   "NO",
+   "PL",
+   "PT",
+   "RO",
+   "SE",
+   "SI",
+   "SK"
+  ]
+ },
+ "organizer-ethglobal-cannes-2027": {
+  "level": "beginner",
+  "levelWhy": "Page says beginner friendly",
+  "prizes": "ENS $10,000",
+  "size": 800,
+  "url": "https://ethglobal.com/events/cannes2027",
+  "checked": "2026-12-28"
+ },
+ "organizer-ethglobal-lisbon-2027": {
+  "level": "beginner",
+  "levelWhy": "Page says beginner friendly",
+  "size": 800,
+  "url": "https://ethglobal.com/events/lisbon2027",
+  "checked": "2026-12-28"
+ },
+ "organizer-ethglobal-new-york-2027": {
+  "level": "beginner",
+  "levelWhy": "Page says beginner friendly",
+  "size": 800,
+  "url": "https://ethglobal.com/events/newyork2027",
+  "checked": "2026-12-28"
+ },
+ "organizer-ethglobal-tokyo-2027": {
+  "level": "beginner",
+  "levelWhy": "Page says beginner friendly",
+  "size": 800,
+  "url": "https://ethglobal.com/events/tokyo2027",
+  "checked": "2026-12-28"
+ },
+ "organizer-exehacks-2027": {
+  "level": "beginner",
+  "levelWhy": "No coding experience needed; first-timers welcome",
+  "url": "https://exehacks.excs.uk/",
+  "checked": "2026-12-28"
+ },
+ "organizer-genaihack-indonesia-2027": {
+  "prizes": "Up to Rp500.000.000, cash and non-cash",
+  "size": 1000,
+  "url": "https://genaihack.id/",
+  "checked": "2026-12-28"
+ },
+ "organizer-gk-mobility-2027": {
+  "prizes": "50,000 CZK in total prizes",
+  "url": "https://sitport.cz/kalendar-akci/gk-mobility-hackathon-2027",
+  "checked": "2026-12-28"
+ },
+ "organizer-hack-brown-2027": {
+  "url": "https://hackatbrown.org/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-hack-ncstate-2027": {
+  "level": "beginner",
+  "levelWhy": "Zero technical background required",
+  "travel": "none",
+  "prizes": "Tiers of prizes per track",
+  "size": 400,
+  "url": "https://hackncstate.org/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hack-winterthur-2027": {
+  "prizes": "Preise im Gesamtwert von CHF 10'000",
+  "size": 150,
+  "url": "https://hackwinterthur.ch/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hack4her-eindhoven-2027": {
+  "url": "https://hack4her.github.io/",
+  "checked": "2026-12-28",
+  "countries": [
+   "NL"
+  ]
+ },
+ "organizer-hack55-2027": {
+  "prizes": "four awards. no cash",
+  "url": "https://hack55.org",
+  "checked": "2026-12-28",
+  "stage": "school",
+  "countries": [
+   "US"
+  ]
+ },
+ "organizer-hackasturias-2027": {
+  "level": "beginner",
+  "levelWhy": "Basic programming notions are enough",
+  "prizes": "€1,200+ in prizes",
+  "size": 72,
+  "url": "https://hackasturias.com/faq",
+  "checked": "2026-12-28"
+ },
+ "organizer-hackbi-x": {
+  "level": "beginner",
+  "levelWhy": "No programming experience needed; workshops throughout",
+  "prizes": "There will be prizes for each category",
+  "url": "https://hackbi.org/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-hackbu-2027": {
+  "level": "beginner",
+  "levelWhy": "No experience required to apply",
+  "travel": "none",
+  "url": "https://hackbu.org/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-hackhive-2027": {
+  "level": "beginner",
+  "levelWhy": "First-time hackers welcome; no previous experience needed",
+  "url": "https://www.hackhive.ca/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hackindia-chennai-overdrive-2027": {
+  "size": 1000,
+  "url": "https://hackindia.org/2027/hackindia-chennai-overdrive-2027",
+  "checked": "2026-12-28"
+ },
+ "organizer-hacklancs-2027": {
+  "level": "beginner",
+  "levelWhy": "All skill levels; first-timers very welcome",
+  "url": "https://hacklancs.com/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-hacklytics-2027": {
+  "size": 1000,
+  "url": "https://hacklytics2027.web.app/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-hacksaigon-2027": {
+  "prizes": "Cash prize pool coming soon",
+  "size": 700,
+  "url": "https://hacksaigon.org/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-hacktech-2027": {
+  "level": "beginner",
+  "levelWhy": "First-time hackers are welcome",
+  "url": "https://hack.caltech.edu/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-hacktu-8": {
+  "prizes": "1st ₹70,000, 2nd ₹45,000, 3rd ₹30,000",
+  "url": "https://hacktu.ccstiet.com/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-hackuc3m-2027": {
+  "prizes": "3,000+ € in prizes",
+  "url": "https://hackuc3m.com/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-hackudc-2027": {
+  "level": "beginner",
+  "levelWhy": "No programming experience needed (design, testing or PM can contribute)",
+  "url": "https://hackudc.com",
+  "checked": "2026-12-28"
+ },
+ "organizer-henhacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Beginner-friendly; all skill levels welcome",
+  "travel": "none",
+  "url": "https://www.henhackshackathon.com/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-hk-hacks-2027": {
+  "prizes": "HKD 17,000 total prize pool",
+  "url": "https://hkhacks.org/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-hmi-hackathon-ksu-2027": {
+  "level": "beginner",
+  "levelWhy": "No prior experience required; any discipline welcome",
+  "prizes": "$1,500 first place; $1,000 second place",
+  "url": "https://campus.kennesaw.edu/colleges-departments/coles/events/hmi-hackathon/index.php",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "US"
+  ],
+  "group": "Students at colleges in Georgia, US"
+ },
+ "organizer-hsil-accra-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-addis-ababa-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-arequipa-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-argentina-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-baku-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-bandung-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-bangkok-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-beijing-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-beirut-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-benghazi-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-bhubaneswar-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-bogota-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-boston-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-braga-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-brasilia-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-cairo-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-cambridge-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-cambridge-ma-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-curitiba-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-dakar-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-damascus-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-dhaka-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-doha-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-dubai-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-edinburgh-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-gebze-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-gedu-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-gujranwala-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-hamilton-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-harare-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-islamabad-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-istanbul-koc-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-itu-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-johannesburg-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-kathmandu-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-kigali-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-lagos-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-lausanne-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-lima-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-london-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-lyngby-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-lyon-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-milan-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-monterrey-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-montevideo-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-mumbai-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-navarra-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-nouakchott-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-ogun-state-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-patna-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-rio-grande-do-norte-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-riyadh-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-rome-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-santiago-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-sao-paulo-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-sydney-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-taipei-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-tokyo-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-toronto-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-tunis-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-ulaanbaatar-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-hsil-valencia-2027": {
+  "travel": "none",
+  "url": "https://hsph.harvard.edu/research/health-systems-innovation-lab/work/hsil-hackathon-2027-building-high-value-health-systems-leveraging-ai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-ic-hack-27": {
+  "level": "beginner",
+  "levelWhy": "No loads of experience needed; first years welcome",
+  "url": "https://ichack.org/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-impacthack-bristol-2027": {
+  "level": "beginner",
+  "levelWhy": "Friendly, welcoming environment for beginners",
+  "travel": "none",
+  "url": "https://impact-hack.com",
+  "checked": "2026-12-28"
+ },
+ "organizer-impacthack-mumbai-2027": {
+  "level": "beginner",
+  "levelWhy": "Friendly, welcoming environment for beginners",
+  "travel": "none",
+  "url": "https://impact-hack.com",
+  "checked": "2026-12-28"
+ },
+ "organizer-initiate-portugal-2027": {
+  "level": "intermediate",
+  "levelWhy": "Final-year undergrads preferred; academic knowledge needed",
+  "travel": "partial",
+  "prizes": "Climate KIC bootcamp for grand-prize team",
+  "url": "https://business-analytics-lab.iscte-iul.pt/events/hackathon-2027/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-innerve-11": {
+  "prizes": "₹12L+ Prize Pool",
+  "url": "https://www.innerve.tech/",
+  "checked": "2026-12-28"
+ },
+ "organizer-innovateher-2027": {
+  "level": "beginner",
+  "levelWhy": "Page says it is very beginner friendly",
+  "url": "https://innovateherhacks.org/",
+  "checked": "2026-12-28"
+ },
+ "organizer-kent-hack-enough-2027": {
+  "level": "beginner",
+  "levelWhy": "Welcomes all skill levels and backgrounds",
+  "url": "https://khe.io/",
+  "checked": "2026-12-28"
+ },
+ "organizer-ki-hackathon-sh-2027": {
+  "level": "beginner",
+  "levelWhy": "No deep programming skills needed; coding platform provided",
+  "url": "https://ki-sh.de/veranstaltungen/ki-hackathon-2027.html",
+  "checked": "2026-12-28"
+ },
+ "organizer-kobe-student-hack-2027": {
+  "size": 100,
+  "prizes": "AI subscription for 1 year; Amazon gift cards",
+  "url": "https://ksh2027.web-u.dev/",
+  "checked": "2026-12-28",
+  "countries": [
+   "JP"
+  ],
+  "group": "Mainly students in and near Hyogo"
+ },
+ "organizer-leedshack-2027": {
+  "level": "beginner",
+  "levelWhy": "Open and inclusive to all skill levels",
+  "url": "https://leedshack.com/faq",
+  "checked": "2026-12-28"
+ },
+ "organizer-lotus-bioxai-2027": {
+  "travel": "none",
+  "prizes": "$3,000 in prizes",
+  "url": "https://lotusfund.org/bioxai/",
+  "checked": "2026-12-28"
+ },
+ "organizer-mac-a-thon-2027": {
+  "level": "beginner",
+  "levelWhy": "No coding experience needed; beginners welcome",
+  "travel": "none",
+  "url": "https://macathon.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-mailam-builds-27": {
+  "prizes": "40K Sharp Tokens",
+  "url": "https://hackindia.org/2027/mailam-builds27",
+  "checked": "2026-12-28"
+ },
+ "organizer-makeathon-2027": {
+  "prizes": "₹1,00,000 prize pool",
+  "url": "https://www.makeathon.in/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-makeathon-9": {
+  "level": "beginner",
+  "levelWhy": "The event is beginner friendly; first-timers can join workshops",
+  "prizes": "Prize pool ₹1,20,000",
+  "url": "https://makeathon9.mlsctiet.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-mango-hacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Built for first-timers; workshops start from zero",
+  "size": 200,
+  "url": "https://mangohacks.ecily.org",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-marihacks-2027": {
+  "url": "https://www.marihacks.com/",
+  "checked": "2026-12-28",
+  "group": "High school, CEGEP or U0 students"
+ },
+ "organizer-nextgen-stem-2026": {
+  "url": "https://www.nextgenstem.xyz/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-ntu-fintech-hackathon-2027": {
+  "level": "beginner",
+  "levelWhy": "No technical experience is needed",
+  "url": "https://ntunfc.org/events/hackathon-2027/",
+  "checked": "2026-12-28",
+  "countries": [
+   "SG"
+  ]
+ },
+ "organizer-pakistan-hardware-hack-27": {
+  "level": "beginner",
+  "levelWhy": "Beginner track for students newer to hardware",
+  "url": "https://teenhacks.org/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-pennapps-xxvii": {
+  "level": "beginner",
+  "levelWhy": "Welcomes participants of all experiences; beginner workshops",
+  "url": "https://pennapps.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-phantom-2027": {
+  "travel": "partial",
+  "url": "https://phantom.hackclub.com",
+  "checked": "2026-12-28",
+  "group": "Teens only"
+ },
+ "organizer-polyhacks-2027": {
+  "size": 200,
+  "url": "https://polyhacks.io/",
+  "checked": "2026-12-28"
+ },
+ "organizer-prtimes-hack-2027": {
+  "level": "intermediate",
+  "levelWhy": "Requires web app development experience and a GitHub account",
+  "travel": "covered",
+  "size": 30,
+  "url": "https://prtimes.jp/main/html/rd/p/000001719.000000112.html",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-qhack-2027": {
+  "level": "beginner",
+  "levelWhy": "First-timers welcome; no prior hackathon experience needed",
+  "url": "https://q-summit.com/hackathon/",
+  "checked": "2026-12-28"
+ },
+ "organizer-qhacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Every skill level; first project or tenth welcome",
+  "prizes": "20+ PRIZES",
+  "size": 500,
+  "url": "https://qhacks.io/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-quantum-chalmers-2027": {
+  "level": "intermediate",
+  "levelWhy": "Basic quantum computing and algorithms recommended",
+  "travel": "none",
+  "url": "https://www.chalmers.se/en/research/centres/wacqt/wacqt-quantum-technology-testbed/quantum-hackathon-2027/",
+  "checked": "2026-12-28",
+  "countries": [
+   "SE"
+  ]
+ },
+ "organizer-redbrick-hacks-iv": {
+  "travel": "partial",
+  "url": "https://redbrickhacks.co/",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "IN"
+  ]
+ },
+ "organizer-reunion-hackathon-2027": {
+  "size": 100,
+  "url": "https://www.reunion-hackathon.pl/",
+  "checked": "2026-12-28",
+  "group": "Polish students and graduates abroad"
+ },
+ "organizer-rosehack-27": {
+  "level": "beginner",
+  "levelWhy": "No experience required; every level is welcome",
+  "url": "https://rosehackucr.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-sb-hacks-xiii": {
+  "level": "beginner",
+  "levelWhy": "All experience levels; beginner workshops and challenge",
+  "size": 300,
+  "url": "https://sbhacks.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-sentinel-hacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Beginners welcome; no polished idea or experience needed",
+  "prizes": "Top Prize: Bambu Lab A1 mini",
+  "url": "https://www.sentinelhacks.tech/",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-sf-hacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Beginner-friendly; first-timers welcome",
+  "travel": "none",
+  "url": "https://www.sfhacks.io/",
+  "checked": "2026-12-28"
+ },
+ "organizer-sinhgad-hackathon-2k27": {
+  "prizes": "₹75,000 first, ₹35,000 second, plus domain prizes",
+  "url": "https://hackathon.sknscoe.ac.in/pages/landing_page.html",
+  "checked": "2026-12-28"
+ },
+ "organizer-slz-student-hackathon-2027": {
+  "level": "beginner",
+  "levelWhy": "Previous experience is not required",
+  "travel": "partial",
+  "size": 20,
+  "url": "https://www.slz.si/en/news/news/applications-open-for-the-international-student-hackathon-2027.html",
+  "checked": "2026-12-28"
+ },
+ "organizer-smathhacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Beginner-friendly; no prior programming experience needed",
+  "prizes": "Grand and runner-up prize per track",
+  "url": "https://smathhacks.ncssm.edu/",
+  "checked": "2026-12-28",
+  "stage": "school",
+  "countries": [
+   "US"
+  ],
+  "group": "North Carolina high school students"
+ },
+ "organizer-snu-learning-sciences-2027": {
+  "prizes": "KRW 6,000,000 total",
+  "size": 60,
+  "url": "https://en.snu.ac.kr/snunow/events?bbsidx=181157&md=v",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-sotonhack-27": {
+  "level": "beginner",
+  "levelWhy": "No coding experience needed",
+  "url": "https://sotonhack.org",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-spartahack-12": {
+  "level": "beginner",
+  "levelWhy": "No hackathon experience needed; first-timers welcome",
+  "travel": "partial",
+  "url": "https://www.spartahack.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-start-hack-2027": {
+  "prizes": "CHF 10'000 cash plus case prizes",
+  "size": 600,
+  "url": "https://www.startglobal.org/start-hack",
+  "checked": "2026-12-28"
+ },
+ "organizer-syntaxhacks-2026": {
+  "level": "beginner",
+  "levelWhy": "No experience needed; never-coded students can join",
+  "prizes": "$22,536 in prizes, plus perks",
+  "size": 1219,
+  "url": "https://www.syntaxhacks.org/",
+  "checked": "2026-12-28"
+ },
+ "organizer-talentnorth-2027": {
+  "prizes": "Winner's certificates and gifts",
+  "size": 15,
+  "url": "https://www.ltu.se/en/research/research-subjects/political-science/research-projects/research-project-in-political-science/2026-03-19-talentnorth/talentnorth-hackathon",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "SE",
+   "NO",
+   "FI"
+  ],
+  "group": "Luleå, Nord and Lapland university students"
+ },
+ "organizer-techacks-5": {
+  "prizes": "₹60K cash + partner prizes",
+  "url": "https://www.techacks.tech/",
+  "checked": "2026-12-28"
+ },
+ "organizer-technion-energy-2027": {
+  "url": "https://gtep.technion.ac.il/hackathon-energy-2027/",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "IL"
+  ]
+ },
+ "organizer-telos-hacks-2027": {
+  "level": "beginner",
+  "levelWhy": "No experience required; beginner lane for first-timers",
+  "prizes": "$20,000 prize pool",
+  "size": 200,
+  "url": "https://hack.telost.org",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-treehacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Beginner-friendly workshops; new hackers welcome",
+  "travel": "partial",
+  "url": "https://treehacks.com/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-umt-ai-hackathon-2027": {
+  "prizes": "1st PKR 60,000, 2nd PKR 40,000",
+  "url": "https://www.umttechverse.com/competitions/ai-hackathon",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-unihack-2027": {
+  "level": "beginner",
+  "levelWhy": "No prior experience is required to attend",
+  "url": "https://www.unihack.net/faqs",
+  "checked": "2026-12-28",
+  "stage": "university",
+  "countries": [
+   "AU",
+   "NZ"
+  ]
+ },
+ "organizer-uofthacks-2027": {
+  "level": "beginner",
+  "levelWhy": "No coding required; workshops and mentors for newcomers",
+  "travel": "none",
+  "url": "https://uofthacks.com/?nav=faq",
+  "checked": "2026-12-28"
+ },
+ "organizer-uottahack-9": {
+  "level": "beginner",
+  "levelWhy": "Any skill level welcome; first-time hackers supported",
+  "travel": "partial",
+  "size": 800,
+  "url": "https://2027.uottahack.ca/",
+  "checked": "2026-12-28"
+ },
+ "organizer-uwg-hackathon-2027": {
+  "level": "beginner",
+  "levelWhy": "Novice track for little or no programming experience",
+  "url": "https://www.westga.edu/academics/cmcs/computing-and-math/hackathon.php",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-ventured-shanghai-2027": {
+  "prizes": "Up to ¥25,000 per track",
+  "url": "https://venturedhackathon.com/events/shanghai-2026",
+  "checked": "2026-12-28"
+ },
+ "organizer-vgs-stem-challenge-2027": {
+  "prizes": "$5,000 USD in project funding",
+  "size": 200,
+  "url": "https://vgs.edu.vn/vi/events/international-stem-innovation-challenge-2027",
+  "checked": "2026-12-28",
+  "stage": "school"
+ },
+ "organizer-viahack-2027": {
+  "prizes": "45,000 DKK prize pool",
+  "url": "https://viahack.dk/",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-water4future-2027": {
+  "url": "https://fr.unesco-montpellier.org/water4future-etudiants",
+  "checked": "2026-12-28",
+  "stage": "university"
+ },
+ "organizer-webspeed-2027": {
+  "travel": "none",
+  "url": "https://www.cyberagent.co.jp/careers/students/career_event/detail/id=33969",
+  "checked": "2026-12-28"
+ },
+ "organizer-wehack-2027": {
+  "level": "beginner",
+  "levelWhy": "Never coded is fine; beginner workshops offered",
+  "url": "https://www.wehackutd.com/",
+  "checked": "2026-12-28"
+ },
+ "organizer-wichacks-2027": {
+  "level": "beginner",
+  "levelWhy": "Open to all skill levels, including no programming",
+  "url": "https://wichacks.io/",
+  "checked": "2026-12-28"
+ },
+ "organizer-yhack-2027": {
+  "level": "beginner",
+  "levelWhy": "Accepts people of all skill levels",
+  "travel": "partial",
+  "prizes": "$150K in prizes",
+  "size": 1000,
+  "url": "https://www.yhack.org/",
+  "checked": "2026-12-28"
+ },
+ "tn6": {
+  "level": "beginner",
+  "levelWhy": "No experience needed; no prior coding experience required",
+  "travel": "none",
+  "url": "https://itstechnova.org/",
+  "checked": "2026-12-28",
+  "group": "Women and non-binary students"
+ }
+}

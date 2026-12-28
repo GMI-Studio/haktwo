@@ -1,0 +1,5 @@
+.git
+catalog/mlh.json
+catalog/registry.json
+catalog/*.status
+**/__pycache__

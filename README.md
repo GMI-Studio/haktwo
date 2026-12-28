@@ -2,54 +2,98 @@
 
 [Rayan Ali](https://github.com/rayanali2) · [Hamzah Ali](https://github.com/Humza1423)
 
-Plan a season of hackathons around one event you’d hate to miss. Set time aside for travel, see why dates fall out and export the weekends that fit. The optional local project index lets you look up earlier submissions by idea.
+Find a hackathon anywhere in the world, see when applications close, rank what suits you in this browser, save options and work out whether the weekend fits. Every cutoff links to the organizer page it came from. Dates that clash never stop you from applying to both.
 
 ![Two saved events share dates in January](docs/desktop-saved.png)
 
 ## Open the guide
 
-Python 3.12 on macOS or Linux with system IANA time zone data. No runtime packages. From this directory run `python3 app.py` and visit http://127.0.0.1:8790. The first launch loads [events.csv](events.csv) if the SQLite catalog is empty.
+Python 3.12 on macOS or Linux with system IANA time zone data. No runtime packages for local use. From this directory run `python3 app.py` and visit http://127.0.0.1:8790.
 
-Save Hack Canada, DeltaHacks and McHacks. In **Saved**, choose **DeltaHacks** as the event you must attend. Hack Canada falls out because the dates overlap. Select a seven-day break and McHacks falls out too. Set it to 48 hours and **Export 2 events**. The original three bookmarks, priority and gap stay in this browser across reloads. Removing the required event also clears its priority. **All saved** exports the unfiltered shortlist, including conflicts. The date filter controls whether past events are eligible. Search and week filters narrow the displayed rows only.
+The first launch loads the bundled worldwide catalog without mandatory network calls: 236 hackathons across 68 countries checked December 28, 2026 from organizer pages ([catalog/organizer.json](catalog/organizer.json)), [Hack Club Hackathons](https://hackathons.hackclub.com/) ([catalog/globalfeed.json](catalog/globalfeed.json)), verified application links ([catalog/links.json](catalog/links.json)), and the reviewed local baseline ([events.csv](events.csv)). Each listing gets a procedural pixel-art skyline print drawn locally on `<canvas>`. A global program running across dozens of city hubs on the same dates and application form folds into a single expandable row until you search or pick a country or city.
 
-To inspect the source and date checked, select an event. Try `montreal` to find Montréal. **Filters** holds location, format, sorting and **Include past**. Reset keeps bookmarks.
+**Can I still apply?** Each hackathon lists every published application window with its time, zone, source and date checked. A priority window can close while the regular one is still ahead. When a verified application portal is known, **Apply** links straight to it and names the external host when it differs from the event site; MLH directory listings link out via **View on MLH**. Haktwo never auto-submits forms, and never assumes midnight, a time zone or that applications are open when nothing is published.
 
-[Phone view](docs/mobile.png) · [Details](docs/mobile-detail.png) · [Source notes](SOURCES.md)
+**For you and your application kit.** Choose a country, city, format, interests (such as `AI, hardware`), available dates, skill level or travel range. `window.HaktwoMatch` ranks open matching events first, and tags them **High**, **Medium** or **Low ROI** for you by weighing who may enter, distance, travel cover, level, topic, prizes and dates. The detail card gives the reasons, and it never guesses acceptance odds. **Beginner**, **Intermediate** and **Advanced** tags appear only when the organizer says so ([catalog/insights.json](catalog/insights.json)). Both can be filtered. In the same **About you** dialog, store reusable profile links and short essay answers (`haktwo.kit.v1`) to copy one field at a time into organizer forms. Everything stays in `localStorage` with no backend writes, and changing or clearing your profile never alters saved hackathons or application decisions.
 
-## Optional sources
+**Can I go?** Save Hack Canada, DeltaHacks and McHacks. In **Saved**, choose **DeltaHacks** as the one you must attend. Hack Canada falls out of the weekend plan because the dates overlap, while remaining saved. Select a seven-day buffer and McHacks falls out too.
 
-Use `python3 app.py sync` to refresh a separate snapshot from the public spreadsheet linked in [SOURCES.md](SOURCES.md). Reload the page to see it. If the upstream schema changes, the response is too large, the row count shrinks or dates cannot be parsed, the previous snapshot stays available. Month-only dates stay approximate. A shared site hostname links rows for inspection, without inferring the event is the same edition.
+The plan checks dates, not acceptance. Marking a hackathon **Applied** keeps its weekend and removes its deadline reminders. **Skip** leaves it saved while taking it out of the weekend plan and reminders. Filtering Saved limits the plan and exports to the matching rows. Export your planned weekends, everything saved, or upcoming application cutoffs as separate `.ics` calendars.
 
-When the private project search module is available, run the following from this directory with the module on your Python import path. Substitute the authorized local checkout path.
+[Phone view](docs/mobile.png) · [Details](docs/mobile-detail.png) · [Source notes](SOURCES.md) · [Production model](docs/production.md)
+
+## Worldwide refresh and source terms
+
+```sh
+python3 app.py refresh                    # refresh configured feed snapshot(s)
+python3 app.py refresh --provider mlh     # fetch live MLH schedule facts
+python3 app.py health                     # inspect provider freshness and errors
+```
+
+- **Organizer records** (`catalog/organizer.json` and `events.csv`) are read-only during refresh and take priority when merging duplicates.
+- **Hack Club Hackathons** (`providers/globalfeed.py`) reads the public [Hack Club Hackathons API](https://hackathons.hackclub.com/data) with attribution.
+- **MLH** (`providers/mlh.py`) extracts factual schedule fields (title, dates, location, format) and links back via **View on MLH** without copying descriptions, logos or artwork. MLH listings are fetched daily by refresh on a live instance and are **never committed to Git** (`catalog/mlh.json` is gitignored).
+- **Devpost** is never accessed automatically.
+
+Each refresh validates every row, rejects empty, invalid, stale or truncated feeds without overwriting the last good snapshot, records source health for the **Sources** tab (`/catalog-health`), and remembers merged aliases in `catalog/registry.json` so saved bookmarks and calendar UIDs survive across refreshes.
+
+## Optional local archives
+
+Use `python3 app.py sync` to load historical listings from the public spreadsheet documented in [SOURCES.md](SOURCES.md) into a separate SQLite table without altering the verified catalog.
+
+When the private project search module is available on `PYTHONPATH`, run:
 
 ```sh
 PYTHONPATH=/path/to/checkout python3 app.py --projects /path/to/checkout/winners.json
 ```
 
-**Past projects** appears only with a loaded index. Try `real time`, switch between **Any word** and **All words**, filter by event and inspect the matched words in context. Search stays on this machine. Following a Devpost link opens an external website. Missing results cannot establish originality. Keep private submissions out of public captures. This repository includes no copy of the search archive.
+**Past projects** appears only locally when an archive is loaded and is blocked in the public WSGI server and reverse proxy. Missing results cannot establish originality. Keep private submissions out of public captures.
 
-## Import an event list
+## Import and correct a local list
 
 ```sh
 python3 app.py import events.csv --db review.sqlite
-python3 app.py import events.csv --db review.sqlite
-python3 app.py list --db review.sqlite
-python3 app.py serve --db review.sqlite --port 8791
+python3 app.py update corrected.csv --db review.sqlite          # preview changes
+python3 app.py update corrected.csv --db review.sqlite --apply  # save revision
+python3 app.py serve --db review.sqlite --catalog catalog --port 8791
 ```
 
-The second import reports eight duplicates with no new rows. Stop and restart the viewer to see new imports. Use a separate database per collection and port for distinct bookmark sets. The read-only viewer serves the complete selected collection on loopback. Use public event information only. The app never fetches submitted URLs. Review sources before opening any links.
+`import` adds new hackathons and refuses conflicting facts. `update` accepts newer check dates, shows each changed field, increments `SEQUENCE`, and preserves the original ID and calendar UID. Started without `--db`, `app.py` manages `events.sqlite`, applies bundled `events.csv` updates, and merges `catalog/`.
 
-Accepts UTF-8 CSV with the supplied header or a .json array of objects with the same string fields, up to 500 rows and 500 KB per import. Use stable lowercase IDs with letters, digits or hyphens. Title, start, end, zone, city, region, mode, topic, URL and checked date are required. Supply empty strings for unknown venue, eligibility or deadline. Dates use YYYY-MM-DD. Ranges include the last event day. Use IANA zones and one of In person, Online or Hybrid. Deadlines are optional calendar dates. Verify exact times with the organizer.
+Accepts UTF-8 CSV or a `.json` array up to 500 rows and 500 KB (including legacy `deadline` columns). `cutoffs` is empty or a JSON array of up to 6 windows:
+
+```json
+[{"id": "regular", "label": "Regular", "opens": "", "closes": "2027-01-29T23:59", "zone": "America/Chicago",
+  "source": "https://organizer.example/apply", "checked": "2026-12-28", "note": ""}]
+```
+
+That example is not a real deadline. Leave `zone` empty unless stated by the organizer (`Etc/GMT+12` for Anywhere on Earth). Never use an event start date or project submission deadline as an application cutoff.
 
 ## How the data moves
 
-- events.py validates the full input in one SQLite transaction. The ID and a second key built from normalized title, start day and city must not conflict with prior records. A repeated row may advance its check date. Differences in other fields, even punctuation in an otherwise normalized match, stop the import for review. For a corrected collection, import a reviewed file into a new database.
-- Each start and the day after each end are converted from local midnight to UTC. The browser checks half-open intervals for clashes. All-day iCalendar exports retain local dates and use an exclusive end date. Calendar identifiers remain stable across equivalent imports. The app doesn't know actual session times, application status or travel distances.
-- The planner keeps an optional fixed event, removes conflicting candidates and picks the earliest finishing compatible event on either side. For equal-value intervals this maximizes attendance with the requested minimum elapsed hours between all-day blocks. It reports each exclusion and the selected event responsible.
-- The weekly strip and filtering use local event dates. Bookmarks and filtering are client-side. The viewer is intended for small collections. No login, tracking, crawler or auto-refresh.
+- `events.py` validates local imports in one SQLite transaction; `world.py` merges provider snapshots atomically under reviewed organizer records and deduplicates cross-source listings conservatively.
+- Each cutoff becomes the earliest and latest UTC instant it could mean. `planner.py` compares that range against an explicit clock so an unzoned date is never called closed early.
+- Attendance uses local all-day blocks converted to half-open UTC intervals, keeping any pinned hackathon and maximizing compatible attendance on either side for the chosen buffer (`0`, `24`, `48`, `120` or `168` hours).
+- `production.py` exposes a stateless read-only WSGI `application` for Gunicorn behind Caddy (`ops/`), pre-compressing public representations in memory, scrubbing query strings from access logs, and marking selection routes (`/plan`, `/saved.ics`, `/cutoffs.ics`) `Cache-Control: no-store`.
 
 ## Verify
 
-Run `python3 -m unittest discover -s tests -v`. With Chrome, Playwright 1.66.0 and the default eight-event server running, use `python3 tests/browser.py` or add `--record` for the walkthrough. Only `--capture` replaces the documentation screenshots. The browser journey exercises four widths, including conflict detection, reload, calendar download, filtering and the mobile detail sheet.
+```sh
+python3 -m unittest discover -s tests -v
+node --test tests/match.test.js
+../qa/bin/python tests/browser.py            # 1440, 1024, 390, 375 and 320 px
+../qa/bin/python tests/browser_correction.py # cutoff correction, refresh rollback, offline fallback
+```
 
-Manual event facts were checked December 12, 2026. Recheck before travel or publication. The proposed MIT license covers original code and artwork. No organizer endorsement or rights to third-party brands or sites are implied.
+`../qa/bin/python tests/browser.py` attaches to a running server on `http://127.0.0.1:8790` (or `HAKTWO_URL`) and otherwise starts an isolated local instance automatically. Add `--record` for a walkthrough video; only `--capture` overwrites `docs/*.png`.
+
+With a loopback server running, verify operational health and request handling:
+
+```sh
+python3 ops/check.py http://127.0.0.1:8790
+python3 ops/loadtest.py --base http://127.0.0.1:8790 --seconds 10 --concurrency 8
+```
+
+A loopback load test measures application request handling on one machine and cannot certify capacity for 100k real internet users; see [docs/production.md](docs/production.md) for the production model and launch gates.
+
+Each record shows when it was last checked. Recheck with organizers before travel or publication. The MIT license covers original code and procedural artwork. No organizer endorsement or rights to third-party brands or sites are implied.

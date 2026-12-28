@@ -3,17 +3,129 @@
 import argparse
 import csv
 import json
+import os
+import sys
+import threading
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
-from events import ROOT, catalog, events, ical, ingest
-from planner import schedule
+import world
+from events import ROOT, catalog, events, ingest, revise
+from planner import application
+from service import (
+    CSP,
+    DEFAULT_REFRESH,
+    REFRESH_MAX_AGE,
+    STATIC_FILES,
+    render_selection,
+    select_rows,
+    stale_providers,
+)
 from source_feed import snapshot, sync
+
+DEFAULT_DB = "events.sqlite"
+
+__all__ = [
+    "DEFAULT_DB",
+    "DEFAULT_REFRESH",
+    "Handler",
+    "instant",
+    "open_guide",
+    "read",
+    "refresh_catalog",
+    "select_rows",
+    "start_background_refresh",
+]
+
+
+def instant(text):
+    """Parse a fixed clock for tests and demos. The offset is required."""
+    try:
+        moment = datetime.fromisoformat(text)
+    except ValueError as err:
+        raise argparse.ArgumentTypeError("Use an ISO date and time") from err
+    if moment.tzinfo is None:
+        raise argparse.ArgumentTypeError("Include a UTC offset, such as Z")
+    return moment.astimezone(UTC)
+
+
+def read(path):
+    """Return the text and whether it is JSON. ingest and revise cap the size."""
+    with path.open("rb") as src:
+        return src.read(500001).decode("utf-8-sig"), path.suffix.lower() == ".json"
+
+
+def _load_local(db, managed):
+    bundled = (ROOT / "events.csv").read_text(encoding="utf-8")
+    if not events(db):
+        ingest(db, bundled)
+    elif managed:
+        try:
+            revise(db, bundled, apply=True)
+        except ValueError as err:
+            print(f"Bundled updates skipped. {err}", file=sys.stderr)
+    return events(db)
+
+
+def open_guide(db, managed, *, directory=None, now=None):
+    """Load the catalog to serve. Only the default one follows bundled updates."""
+    local = _load_local(db, managed)
+    if managed or directory is not None:
+        return world.combine(local, directory=directory or world.DIRECTORY, now=now)
+    return local
+
+
+def refresh_catalog(
+    providers=None,
+    directory=world.DIRECTORY,
+    *,
+    force=False,
+    now=None,
+    fetchers=None,
+):
+    """Refresh selected providers (defaults to all world.ADAPTERS)."""
+    names = list(providers) if providers else list(DEFAULT_REFRESH)
+    return world.refresh(
+        names, directory=directory, force=force, now=now, fetchers=fetchers
+    )
+
+
+def start_background_refresh(
+    server,
+    local_events,
+    *,
+    directory=world.DIRECTORY,
+    now_fn=None,
+    fetchers=None,
+    max_age=REFRESH_MAX_AGE,
+):
+    """Non-blockingly refresh missing or >24h feeds and swap server.items in place."""
+    clock = now_fn or (lambda: getattr(server, "as_of", None) or datetime.now(UTC))
+    due = stale_providers(directory=directory, now=clock(), max_age=max_age)
+    if not due:
+        return None
+
+    def job():
+        try:
+            world.refresh(due, directory=directory, now=clock(), fetchers=fetchers)
+            server.items = world.combine(
+                local_events, directory=directory, now=clock()
+            )
+        except Exception as err:  # Keep serving last-good items on any failure.
+            print(f"Background refresh skipped. {err}", file=sys.stderr)
+
+    thread = threading.Thread(target=job, name="haktwo-refresh", daemon=True)
+    thread.start()
+    return thread
 
 
 class Handler(BaseHTTPRequestHandler):
     timeout = 5
+
+    def _now(self):
+        return getattr(self.server, "as_of", None) or datetime.now(UTC)
 
     def log_request(self, code="-", size="-"):
         # Query strings include the calendar selections. Leave them out of logs.
@@ -70,51 +182,42 @@ class Handler(BaseHTTPRequestHandler):
         if not self._local():
             return self.send_error(403)
         url = urlsplit(self.path)
-        if url.path in ("/", "/main.js", "/main.css"):
-            file, mime = {
-                "/": ("index.html", "text/html"),
-                "/main.js": ("main.js", "text/javascript"),
-                "/main.css": ("main.css", "text/css"),
-            }[url.path]
+        filename = None
+        if url.path in STATIC_FILES:
+            file, mime = STATIC_FILES[url.path]
             body = (ROOT / "static" / file).read_bytes()
         elif url.path == "/features":
             return self._json({"search": self.server.index is not None})
+        elif url.path == "/catalog-health":
+            directory = getattr(self.server, "catalog_dir", world.DIRECTORY)
+            return self._json(world.health(directory=directory, now=self._now()))
         elif url.path == "/archive":
             body = json.dumps(snapshot(self.server.db)).encode()
             mime = "application/json"
         elif url.path == "/events":
-            body = json.dumps(self.server.items).encode()
+            now = self._now()
+            body = json.dumps(
+                [dict(e, application=application(e, now)) for e in self.server.items]
+            ).encode()
             mime = "application/json"
-        elif url.path in ("/saved.ics", "/plan"):
-            args = parse_qs(url.query)
-            ids = set(args.get("id", []))
-            rows = [e for e in self.server.items if e["id"] in ids]
-            if not ids or len(ids) != len(rows):
+        elif url.path in ("/saved.ics", "/cutoffs.ics", "/plan"):
+            try:
+                body, mime, filename = render_selection(
+                    url.path, self.server.items, url.query, self._now()
+                )
+            except ValueError:
                 return self.send_error(400)
-            if url.path == "/plan":
-                try:
-                    plan = schedule(
-                        rows, args.get("pin", [""])[0], int(args.get("hours", [0])[0])
-                    )
-                except ValueError:
-                    return self.send_error(400)
-                body = json.dumps(plan).encode()
-                mime = "application/json"
-            else:
-                body = ical(rows)
-                mime = "text/calendar"
         else:
             return self.send_error(404)
         self.send_response(200)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header(
-            "Content-Security-Policy",
-            "default-src 'self'; frame-ancestors 'none'; img-src 'self' data:",
-        )
+        self.send_header("Content-Security-Policy", CSP)
         self.send_header("Cache-Control", "no-store")
-        if mime == "text/calendar":
-            self.send_header("Content-Disposition", 'attachment; filename="haktwo.ics"')
+        if filename:
+            self.send_header(
+                "Content-Disposition", f'attachment; filename="{filename}"'
+            )
         self.end_headers()
         self.wfile.write(body)
 
@@ -123,12 +226,44 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument(
         "action",
-        choices=["import", "list", "serve", "sync"],
+        choices=["health", "import", "list", "refresh", "serve", "sync", "update"],
         nargs="?",
         default="serve",
     )
     cli.add_argument("source", type=Path, nargs="?")
-    cli.add_argument("--db", default="events.sqlite")
+    cli.add_argument(
+        "--db", help=f"Catalog file. {DEFAULT_DB} also receives bundled corrections"
+    )
+    cli.add_argument(
+        "--catalog",
+        type=Path,
+        default=Path(os.environ["HAKTWO_CATALOG"])
+        if os.environ.get("HAKTWO_CATALOG")
+        else None,
+        help="Worldwide catalog directory (default: catalog/)",
+    )
+    cli.add_argument(
+        "--provider",
+        action="append",
+        choices=world.ADAPTERS,
+        help="Provider to refresh (default: all configured providers)",
+    )
+    cli.add_argument(
+        "--force",
+        action="store_true",
+        help="Accept an older or smaller provider feed during refresh",
+    )
+    cli.add_argument(
+        "--offline",
+        action="store_true",
+        help="Do not refresh missing or stale feeds in the background on startup",
+    )
+    cli.add_argument(
+        "--apply", action="store_true", help="Write the changes shown by update"
+    )
+    cli.add_argument(
+        "--as-of", type=instant, help="Fixed clock for tests, such as 2027-01-05T12:00Z"
+    )
     cli.add_argument("--port", type=int, default=8790)
     cli.add_argument(
         "--projects",
@@ -136,6 +271,30 @@ if __name__ == "__main__":
         help="Local archive for the optional project_search module on PYTHONPATH",
     )
     args = cli.parse_args()
+    catalog_dir = args.catalog or world.DIRECTORY
+
+    if args.action in ("refresh", "health"):
+        try:
+            if args.action == "refresh":
+                report = refresh_catalog(
+                    args.provider,
+                    directory=catalog_dir,
+                    force=args.force,
+                    now=args.as_of,
+                )
+                print(json.dumps(report, indent=2))
+                if not report["ok"]:
+                    sys.exit(1)
+            else:
+                print(
+                    json.dumps(
+                        world.health(directory=catalog_dir, now=args.as_of), indent=2
+                    )
+                )
+        except (ValueError, OSError) as exc:
+            cli.error(str(exc))
+        sys.exit(0)
+
     index = None
     if args.projects is not None:
         try:
@@ -154,31 +313,44 @@ if __name__ == "__main__":
                 "Cannot load project index. Check the private module and source file. "
                 + str(exc)
             )
-    db = catalog(args.db)
+    db = catalog(args.db or DEFAULT_DB)
     try:
         if args.action == "sync":
             print(json.dumps(sync(db), indent=2))
-        elif args.action == "import":
+        elif args.action in ("import", "update"):
             if not args.source:
                 cli.error("Provide a CSV or JSON path")
-            with args.source.open("rb") as src:
-                print(
-                    ingest(
-                        db,
-                        src.read(500001).decode("utf-8-sig"),
-                        as_json=args.source.suffix.lower() == ".json",
-                    )
-                )
+            text, as_json = read(args.source)
+            if args.action == "import":
+                print(ingest(db, text, as_json=as_json))
+            else:
+                result = revise(db, text, as_json=as_json, apply=args.apply)
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+                if not args.apply and (
+                    result["added"] or result["changed"] or result["rechecked"]
+                ):
+                    print("Nothing saved. Add --apply to save.", file=sys.stderr)
         elif args.action == "list":
             print(json.dumps(events(db), indent=2))
         else:
-            if not events(db):
-                ingest(db, (ROOT / "events.csv").read_text())
+            managed = args.db is None
+            local_items = _load_local(db, managed)
+            items = (
+                world.combine(local_items, directory=catalog_dir, now=args.as_of)
+                if (managed or args.catalog is not None)
+                else local_items
+            )
             with HTTPServer(("127.0.0.1", args.port), Handler) as httpd:
                 httpd.index = index
                 httpd.db = db
-                httpd.items = events(db)
-                print(f"http://127.0.0.1:{args.port}", flush=True)
+                httpd.items = items
+                httpd.as_of = args.as_of
+                httpd.catalog_dir = catalog_dir
+                if managed and not args.offline:
+                    start_background_refresh(
+                        httpd, local_items, directory=catalog_dir
+                    )
+                print(f"http://127.0.0.1:{httpd.server_port}", flush=True)
                 httpd.serve_forever()
     except (ValueError, csv.Error, OSError, RecursionError) as exc:
         cli.error(str(exc))

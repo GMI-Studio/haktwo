@@ -1,0 +1,6 @@
+# MLH listings are fetched by refresh, never committed.
+mlh.json
+# Local refresh state.
+*.status
+registry.json
+.*.tmp
