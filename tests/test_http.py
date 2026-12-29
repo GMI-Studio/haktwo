@@ -158,15 +158,27 @@ class HttpTests(unittest.TestCase):
             called.append("globalfeed")
             return [_provider_row("globalfeed-tokyo", city="Tokyo")]
 
-        fetchers = {"mlh": fake_mlh, "globalfeed": fake_global}
+        def fake_devpost():
+            called.append("devpost")
+            return [
+                _provider_row(
+                    "devpost-999",
+                    city="Toronto",
+                    provider="Devpost",
+                    source="https://devpost.com/hackathons",
+                )
+            ]
+
+        fetchers = {"mlh": fake_mlh, "globalfeed": fake_global, "devpost": fake_devpost}
         cat = Path(self.folder.name) / "refresh_cat"
         now = datetime(2026, 12, 28, 12, tzinfo=UTC)
         report = refresh_catalog(directory=cat, now=now, fetchers=fetchers)
         self.assertTrue(report["ok"])
-        self.assertEqual(called, ["mlh", "globalfeed"])
-        self.assertEqual(set(report["sources"]), {"mlh", "globalfeed"})
+        self.assertEqual(called, ["mlh", "globalfeed", "devpost"])
+        self.assertEqual(set(report["sources"]), {"mlh", "globalfeed", "devpost"})
         self.assertTrue((cat / "mlh.json").exists())
         self.assertTrue((cat / "globalfeed.json").exists())
+        self.assertTrue((cat / "devpost.json").exists())
 
         local_db = catalog()
         try:

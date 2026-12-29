@@ -1,17 +1,73 @@
 """Shared HTTP route helpers, refresh staleness and allowlisted catalog loading."""
 
 import json
+import os
 import shutil
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import world
 from events import ROOT, catalog, cutoff_ical, events, ical, ingest
 from planner import decide
 
-CSP = "default-src 'self'; frame-ancestors 'none'; img-src 'self' data:"
+
+def _env_value(key):
+    """Read a public config key from os.environ or gitignored .env.local."""
+    val = os.environ.get(key, "").strip()
+    if val:
+        return val
+    env_file = ROOT / ".env.local"
+    if not env_file.is_file():
+        return ""
+    try:
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#") or "=" not in stripped:
+                continue
+            k, v = stripped.split("=", 1)
+            if k.strip() == key:
+                return v.strip().strip('"').strip("'")
+    except OSError:
+        return ""
+    return ""
+
+
+def auth_config():
+    """Return public auth configuration for the browser (never secrets)."""
+    url = _env_value("SUPABASE_URL").rstrip("/")
+    anon_key = _env_value("SUPABASE_ANON_KEY")
+    configured = bool(url and anon_key)
+    return {
+        "mode": "supabase" if configured else "local",
+        "supabaseUrl": url if configured else "",
+        "supabaseAnonKey": anon_key if configured else "",
+        "providers": ["google", "github", "email"],
+    }
+
+
+def build_csp(supabase_url=None):
+    """Build Content-Security-Policy allowing Supabase auth/data calls when configured."""
+    raw = (
+        supabase_url
+        if supabase_url is not None
+        else _env_value("SUPABASE_URL")
+    )
+    connect = ["'self'"]
+    if raw:
+        parts = urlsplit(raw)
+        if parts.scheme in ("http", "https") and parts.netloc:
+            connect.append(f"{parts.scheme}://{parts.netloc}")
+    return (
+        "default-src 'self'; "
+        f"connect-src {' '.join(connect)}; "
+        "frame-ancestors 'none'; "
+        "img-src 'self' data: https:"
+    )
+
+
+CSP = build_csp()
 DEFAULT_REFRESH = world.ADAPTERS
 REFRESH_MAX_AGE = timedelta(hours=24)
 
@@ -19,12 +75,13 @@ REFRESH_MAX_AGE = timedelta(hours=24)
 PUBLIC_CATALOG_FILES = (
     "organizer.json",
     "globalfeed.json",
+    "devpost.json",
     "links.json",
     "insights.json",
     "mlh.json",
     "registry.json",
 )
-PUBLIC_STATUS_FILES = ("mlh.status", "globalfeed.status")
+PUBLIC_STATUS_FILES = ("mlh.status", "globalfeed.status", "devpost.status")
 EMPTY_ARCHIVE = {"rows": [], "fetched": None, "source": ""}
 
 MAX_QUERY_BYTES = 8192
@@ -36,6 +93,8 @@ STATIC_FILES = {
     "/main.js": ("main.js", "text/javascript"),
     "/main.css": ("main.css", "text/css"),
     "/match.js": ("match.js", "text/javascript"),
+    "/auth.js": ("auth.js", "text/javascript"),
+    "/teams.js": ("teams.js", "text/javascript"),
     "/skyline.js": ("skyline.js", "text/javascript"),
 }
 

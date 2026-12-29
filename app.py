@@ -9,16 +9,20 @@ import threading
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import world
 from events import ROOT, catalog, events, ingest, revise
 from planner import application
+from providers.devpost import fetch_profile as fetch_devpost_profile
+from providers.github import fetch_profile as fetch_github_profile
 from service import (
     CSP,
     DEFAULT_REFRESH,
     REFRESH_MAX_AGE,
     STATIC_FILES,
+    auth_config,
+    build_csp,
     render_selection,
     select_rows,
     stale_providers,
@@ -188,6 +192,20 @@ class Handler(BaseHTTPRequestHandler):
             body = (ROOT / "static" / file).read_bytes()
         elif url.path == "/features":
             return self._json({"search": self.server.index is not None})
+        elif url.path == "/auth-config":
+            return self._json(auth_config())
+        elif url.path == "/devpost-profile":
+            handle = parse_qs(url.query).get("handle", [""])[0]
+            try:
+                return self._json(fetch_devpost_profile(handle))
+            except ValueError as err:
+                return self._json({"ok": False, "error": str(err)}, 400)
+        elif url.path == "/github-profile":
+            handle = parse_qs(url.query).get("handle", [""])[0]
+            try:
+                return self._json(fetch_github_profile(handle))
+            except ValueError as err:
+                return self._json({"ok": False, "error": str(err)}, 400)
         elif url.path == "/catalog-health":
             directory = getattr(self.server, "catalog_dir", world.DIRECTORY)
             return self._json(world.health(directory=directory, now=self._now()))
@@ -212,7 +230,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", mime + "; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Content-Security-Policy", CSP)
+        self.send_header("Content-Security-Policy", build_csp())
         self.send_header("Cache-Control", "no-store")
         if filename:
             self.send_header(

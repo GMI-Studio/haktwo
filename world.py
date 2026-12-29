@@ -9,7 +9,10 @@ so saved choices survive later feeds.
 """
 
 import contextlib
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows does not ship POSIX fcntl.
+    fcntl = None
 import hashlib
 import importlib
 import json
@@ -35,7 +38,7 @@ from events import (
 
 DIRECTORY = ROOT / "catalog"
 # The only modules refresh may import. Earlier names win when two list an event.
-ADAPTERS = ("mlh", "globalfeed")
+ADAPTERS = ("mlh", "globalfeed", "devpost")
 INSIGHT_CHOICES = {
     "level": ("beginner", "intermediate", "advanced"),
     "travel": ("covered", "partial", "none"),
@@ -196,7 +199,8 @@ def _write(path, value):
     handle, temp = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".tmp")
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as out:
-            os.fchmod(out.fileno(), 0o644)
+            if hasattr(os, "fchmod"):
+                os.fchmod(out.fileno(), 0o644)
             out.write(body)
             out.flush()
             os.fsync(out.fileno())
@@ -622,6 +626,9 @@ def _fetch(name):
 
 @contextlib.contextmanager
 def _locked(directory):
+    if fcntl is None:
+        yield
+        return
     handle = os.open(directory, os.O_RDONLY)
     try:
         fcntl.flock(handle, fcntl.LOCK_EX)

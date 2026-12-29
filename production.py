@@ -15,14 +15,19 @@ import os
 import threading
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import world
 from events import ROOT
 from planner import application as event_application
+from providers.devpost import fetch_profile as fetch_devpost_profile
+from providers.github import fetch_profile as fetch_github_profile
 from service import (
     CSP,
     EMPTY_ARCHIVE,
     STATIC_FILES,
+    auth_config,
+    build_csp,
     catalog_signature,
     load_public_world,
     render_selection,
@@ -110,6 +115,11 @@ def make_app(directory=None, *, clock=None):
     )
     now_fn = clock or (lambda: datetime.now(UTC))
     boot_now = now_fn().astimezone(UTC)
+    security_headers = (
+        ("Content-Security-Policy", build_csp()),
+        ("X-Content-Type-Options", "nosniff"),
+        ("Referrer-Policy", "strict-origin-when-cross-origin"),
+    )
 
     static_assets = {}
     for route, (filename, mime) in STATIC_FILES.items():
@@ -123,6 +133,11 @@ def make_app(directory=None, *, clock=None):
             "application/json",
             "public, max-age=60",
         ),
+        "/auth-config": _prepare_representation(
+            json.dumps(auth_config()).encode("utf-8"),
+            "application/json",
+            "public, max-age=60",
+        ),
         "/archive": _prepare_representation(
             json.dumps(EMPTY_ARCHIVE).encode("utf-8"),
             "application/json",
@@ -132,7 +147,7 @@ def make_app(directory=None, *, clock=None):
     known_routes = (
         set(static_assets)
         | set(fixed_routes)
-        | {"/events", "/catalog-health"}
+        | {"/events", "/catalog-health", "/devpost-profile", "/github-profile"}
         | SELECTION_ROUTES
     )
 
@@ -209,7 +224,7 @@ def make_app(directory=None, *, clock=None):
             ("Content-Type", "application/json; charset=utf-8"),
             ("Content-Length", str(len(body))),
             ("Cache-Control", "no-store"),
-            *SECURITY_HEADERS,
+            *security_headers,
             *extra_headers,
         ]
         start_response(status_line, headers)
@@ -226,7 +241,7 @@ def make_app(directory=None, *, clock=None):
             ("Cache-Control", rep["cache_control"]),
             ("ETag", etag),
             ("Vary", "Accept-Encoding"),
-            *SECURITY_HEADERS,
+            *security_headers,
         ]
         if _etag_matches(environ.get("HTTP_IF_NONE_MATCH", ""), etag):
             start_response("304 Not Modified", common_headers)
@@ -276,6 +291,40 @@ def make_app(directory=None, *, clock=None):
             return respond_cached(environ, start_response, events_rep, method)
         if path == "/catalog-health":
             return respond_cached(environ, start_response, health_rep, method)
+        if path == "/devpost-profile":
+            handle = parse_qs(query).get("handle", [""])[0]
+            try:
+                payload = fetch_devpost_profile(handle)
+                body = json.dumps(payload).encode("utf-8")
+                headers = [
+                    ("Content-Type", "application/json; charset=utf-8"),
+                    ("Content-Length", str(len(body))),
+                    ("Cache-Control", "no-store"),
+                    *security_headers,
+                ]
+                start_response("200 OK", headers)
+                return [] if method == "HEAD" else [body]
+            except ValueError as err:
+                return respond_simple(
+                    start_response, "400 Bad Request", str(err), method
+                )
+        if path == "/github-profile":
+            handle = parse_qs(query).get("handle", [""])[0]
+            try:
+                payload = fetch_github_profile(handle)
+                body = json.dumps(payload).encode("utf-8")
+                headers = [
+                    ("Content-Type", "application/json; charset=utf-8"),
+                    ("Content-Length", str(len(body))),
+                    ("Cache-Control", "no-store"),
+                    *security_headers,
+                ]
+                start_response("200 OK", headers)
+                return [] if method == "HEAD" else [body]
+            except ValueError as err:
+                return respond_simple(
+                    start_response, "400 Bad Request", str(err), method
+                )
 
         try:
             body, mime, filename = render_selection(
@@ -290,7 +339,7 @@ def make_app(directory=None, *, clock=None):
             ("Content-Type", f"{mime}; charset=utf-8"),
             ("Content-Length", str(len(body))),
             ("Cache-Control", "no-store"),
-            *SECURITY_HEADERS,
+            *security_headers,
         ]
         if filename:
             headers.append(
