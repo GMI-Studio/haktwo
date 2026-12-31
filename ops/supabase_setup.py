@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import secrets
 import string
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -169,7 +171,7 @@ def provision(
                 ]
             ),
             "external_email_enabled": True,
-            "mailer_autoconfirm": True,
+            "mailer_autoconfirm": False,
         },
     )
 
@@ -189,6 +191,32 @@ def provision(
     }
 
 
+def run_live_rls_tests(token: str, project_ref: str) -> int:
+    """Run tests/test_supabase_rls.py against a live Supabase project without writing secrets to disk."""
+    keys = _api_retry(token, "GET", f"/projects/{project_ref}/api-keys")
+    anon = (
+        next((k.get("api_key") for k in keys if k.get("name") == "anon"), "")
+        or next((k.get("api_key") for k in keys if k.get("name") == "publishable"), "")
+    )
+    service_role = next(
+        (k.get("api_key") for k in keys if k.get("name") == "service_role"),
+        "",
+    )
+    if not (anon and service_role):
+        raise RuntimeError("Could not locate anon and service_role keys for RLS test run.")
+
+    env = dict(os.environ)
+    env["SUPABASE_URL"] = f"https://{project_ref}.supabase.co"
+    env["SUPABASE_ANON_KEY"] = anon
+    env["SUPABASE_SERVICE_ROLE_KEY"] = service_role
+    proc = subprocess.run(
+        [sys.executable, "-m", "unittest", "tests.test_supabase_rls", "-v"],
+        cwd=str(ROOT),
+        env=env,
+    )
+    return proc.returncode
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--token-file", required=True, help="Path to file containing Supabase personal access token")
@@ -196,6 +224,11 @@ def main():
     parser.add_argument("--region", default="us-east-1", help="Supabase region (default: us-east-1)")
     parser.add_argument("--ref", default="", help="Optional existing project ref to configure instead of creating")
     parser.add_argument("--list", action="store_true", help="List organizations and existing projects only")
+    parser.add_argument(
+        "--run-rls-tests",
+        action="store_true",
+        help="Run live Postgres RLS security tests against the configured project after applying schema",
+    )
     args = parser.parse_args()
 
     token = Path(args.token_file).read_text(encoding="utf-8").strip()
@@ -209,6 +242,10 @@ def main():
 
     result = provision(token, project_name=args.name, region=args.region, project_ref=args.ref)
     print(json.dumps(result, indent=2))
+    if args.run_rls_tests:
+        rc = run_live_rls_tests(token, result["projectRef"])
+        if rc != 0:
+            sys.exit(rc)
 
 
 if __name__ == "__main__":

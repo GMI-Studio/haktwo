@@ -12,6 +12,80 @@ function memoryStorage() {
   };
 }
 
+// Test-only fixtures (production static/teams.js never ships invented users or teams).
+const FIXTURE_TEAM = {
+  id: "team_kw_ship",
+  name: "KW Shippers",
+  eventId: "ev1",
+  maxSize: 4,
+  goal: "win",
+  neededRoles: ["backend", "ai"],
+  members: [
+    {
+      id: "hkr_priya",
+      name: "Priya Nair",
+      school: "Wilfrid Laurier University",
+      city: "Waterloo",
+      country: "CA",
+      stage: "university",
+      roles: ["design", "frontend", "pitch"],
+      winsCount: 3,
+      hackathonsAttended: 7,
+      wonHackathons: ["Hack the North", "UofTHacks", "DeltaHacks"],
+      skills: ["Figma", "React", "TypeScript"],
+    },
+    {
+      id: "hkr_devon",
+      name: "Devon Brooks",
+      school: "Western University",
+      city: "London",
+      country: "CA",
+      stage: "university",
+      roles: ["frontend", "design"],
+      winsCount: 1,
+      hackathonsAttended: 3,
+      wonHackathons: ["Hack Western"],
+      skills: ["React", "TypeScript", "Supabase"],
+    },
+  ],
+};
+
+const FIXTURE_CANDIDATES = [
+  {
+    id: "hkr_marcus",
+    name: "Marcus Tan",
+    school: "University of Waterloo",
+    city: "Waterloo",
+    country: "CA",
+    stage: "university",
+    roles: ["backend", "ai"],
+    skills: ["Python", "PyTorch", "React", "FastAPI"],
+    goal: "win",
+    winsCount: 2,
+    hackathonsAttended: 6,
+  },
+  {
+    id: "hkr_maya_hs",
+    name: "Maya Patel",
+    school: "Waterloo Collegiate Institute",
+    city: "Waterloo",
+    country: "CA",
+    stage: "school",
+    roles: ["backend", "ai"],
+    skills: ["Python", "React"],
+    goal: "win",
+    winsCount: 2,
+  },
+];
+
+test("no invented sample data is exported by production teams.js", () => {
+  assert.equal(Teams.sampleHackers, undefined);
+  assert.equal(Teams.sampleOpenTeams, undefined);
+  assert.equal(Teams.sampleSubmissionsForEvent, undefined);
+  assert.equal(Teams.defaultHostedApp, undefined);
+  assert.equal(Teams.planSquadWeekends, undefined);
+});
+
 test("university proximity recognizes Waterloo <-> Wilfrid Laurier as nearby campus and UofT/Western as regional corridor", () => {
   const waterloo = { school: "University of Waterloo", city: "Waterloo", country: "CA" };
   const laurier = { school: "Wilfrid Laurier University", city: "Waterloo", country: "CA" };
@@ -112,17 +186,21 @@ test("smart matching prioritizes complementary roles, shared tech, nearby campus
   assert.ok(ranked[0].reasons.some((r) => /Hack the North/i.test(r)));
 });
 
-test("high school safety rule strictly separates high school and university hackers", () => {
+test("high school safety rule requires a stage and strictly separates high school from university/other", () => {
+  const unstaged = { id: "u0", stage: "", roles: ["backend"], openToAnyEvent: true };
   const uni = { id: "u1", stage: "university", roles: ["backend"], openToAnyEvent: true };
   const hs1 = { id: "hs1", name: "HS A", stage: "school", roles: ["design"], openToAnyEvent: true };
   const hs2 = { id: "hs2", name: "HS B", stage: "school", roles: ["frontend"], openToAnyEvent: true };
 
+  assert.equal(Teams.scoreCandidate(unstaged, uni).eligible, false);
+  assert.equal(Teams.scoreCandidate(uni, unstaged).eligible, false);
+  assert.equal(Teams.scoreCandidate(unstaged, hs1).eligible, false);
   assert.equal(Teams.scoreCandidate(uni, hs1).eligible, false);
   assert.equal(Teams.scoreCandidate(hs1, uni).eligible, false);
   assert.equal(Teams.scoreCandidate(hs1, hs2).eligible, true);
 });
 
-test("contacts stay hidden until accepted, third party cannot read contact, and not_going reopens spot", () => {
+test("contacts are visible only while sharing an active team and revoke when leaving or marking not_going", () => {
   const store = Teams.createStore({ storage: memoryStorage() });
   const a = { id: "user_a", name: "Alice", roles: ["backend"] };
   const b = { id: "user_b", name: "Bob", roles: ["design"] };
@@ -141,10 +219,10 @@ test("contacts stay hidden until accepted, third party cannot read contact, and 
   assert.equal(Teams.canViewContact(a.id, b.id, state), false);
   assert.equal(Teams.canViewContact(c.id, b.id, state), false);
 
-  // Accepting unlocks contact for A and B only, never for C
+  // Accepting places both on a team -> unlocks contact for A and B only, never for C
   state = store.respondTeamRequest(state.requests[0].id, "accepted", {
-    viewerProfile: a,
-    otherProfile: b,
+    viewerProfile: b,
+    otherProfile: a,
   });
   assert.equal(Teams.canViewContact(a.id, b.id, state), true);
   assert.equal(Teams.canViewContact(b.id, a.id, state), true);
@@ -152,38 +230,41 @@ test("contacts stay hidden until accepted, third party cannot read contact, and 
   assert.equal(Teams.canViewContact(c.id, b.id, state), false);
   assert.equal(state.teams[0].members.length, 2);
 
-  // Marking not_going removes user_a from team and reopens the spot
+  // Marking not_going removes user_a from team, reopens the spot, and revokes contact access immediately
   state = store.setEventStatus("hackcanada27", "not_going", a.id);
   assert.equal(state.teams[0].members.length, 1);
   assert.equal(state.teams[0].members[0].id, b.id);
+  assert.equal(Teams.canViewContact(a.id, b.id, state), false);
+  assert.equal(Teams.canViewContact(b.id, a.id, state), false);
 });
 
-test("friends and blocking update matching eligibility and state cleanly", () => {
+test("alerts, blocking, and 3-week check-in reminder work per spec", () => {
   const store = Teams.createStore({ storage: memoryStorage() });
   const me = { id: "me", stage: "university", roles: ["backend"] };
   const target = { id: "hkr_1", name: "Sam", stage: "university", roles: ["design"], openToAnyEvent: true };
 
-  let state = store.addFriend(target);
-  assert.equal(state.friends.length, 1);
-  const scoredFriend = Teams.scoreCandidate(me, target, {
-    friends: new Set(state.friends.map((f) => f.id)),
-  });
-  assert.equal(scoredFriend.isFriend, true);
-  assert.match(scoredFriend.reasons[0], /Already friends/i);
+  let state = store.setAlert("hackcanada27", true);
+  assert.deepEqual(state.alerts, ["hackcanada27"]);
+  state = store.setAlert("hackcanada27", false);
+  assert.deepEqual(state.alerts, []);
 
   state = store.blockUser(target.id);
-  assert.equal(state.friends.length, 0);
   assert.equal(
     Teams.scoreCandidate(me, target, { blocked: state.blocks }).eligible,
     false,
   );
+
+  // Three weeks (21 days) before an event, applied users get "Did you get in?"
+  const now = Date.parse("2027-01-01T12:00:00Z");
+  const in20Days = { id: "ev_soon", start: "2027-01-21" };
+  const in25Days = { id: "ev_later", start: "2027-01-26" };
+  assert.equal(Teams.needsCheckInReminder(in20Days, "applied", now), true);
+  assert.equal(Teams.needsCheckInReminder(in20Days, "accepted", now), false);
+  assert.equal(Teams.needsCheckInReminder(in25Days, "applied", now), false);
 });
 
 test("teamReputation aggregates member wins, hackathons, won events, skills, and schools", () => {
-  const sampleTeams = Teams.sampleOpenTeams(["ev1", "ev2", "ev3"]);
-  const kwShippers = sampleTeams[0];
-  const rep = Teams.teamReputation(kwShippers);
-
+  const rep = Teams.teamReputation(FIXTURE_TEAM);
   assert.equal(rep.totalWins, 4);
   assert.equal(rep.totalHackathons, 10);
   assert.equal(rep.tier, "Proven winners");
@@ -195,112 +276,19 @@ test("teamReputation aggregates member wins, hackathons, won events, skills, and
   assert.ok(rep.skills.includes("React"));
 });
 
-test("Skill-Gap Matcher identifies missing roles and recommends best gap-filling hackers", () => {
-  const sampleTeams = Teams.sampleOpenTeams(["ev1", "ev2", "ev3"]);
-  const kwShippers = sampleTeams[0]; // Has Design & Frontend; needs Backend & AI
-  const hackers = Teams.sampleHackers(["ev1", "ev2", "ev3"]);
-
-  const { gaps, matches } = Teams.matchCandidatesForTeam(kwShippers, hackers, { limit: 3 });
+test("Skill-Gap Matcher identifies missing roles, enforces stage isolation, and recommends best gap-filler", () => {
+  const { gaps, matches } = Teams.matchCandidatesForTeam(
+    FIXTURE_TEAM,
+    FIXTURE_CANDIDATES,
+    { limit: 3 },
+  );
   assert.ok(gaps.coveredRoles.includes("frontend"));
   assert.ok(gaps.coveredRoles.includes("design"));
   assert.ok(gaps.missingRoles.includes("backend"));
   assert.ok(gaps.missingRoles.includes("ai"));
-  assert.ok(matches.length >= 1);
-  // Top gap-filler should cover backend/ai (Marcus Tan at Waterloo!)
+  // High school candidate MUST be excluded from university team gap matches!
+  assert.equal(matches.length, 1);
   assert.equal(matches[0].candidate.id, "hkr_marcus");
   assert.ok(matches[0].fillsRoles.includes("backend"));
   assert.ok(matches[0].fillsRoles.includes("ai"));
-});
-
-test("Squad Weekend Overlap Planner intersects member windows and enforces buffer", () => {
-  const events = [
-    {
-      id: "ev_jan_a",
-      title: "Winter Hack A",
-      start: "2027-01-16",
-      end: "2027-01-17",
-      startUTC: "2027-01-16T05:00:00Z",
-      endUTC: "2027-01-18T05:00:00Z",
-      mode: "In person",
-    },
-    {
-      id: "ev_jan_clash",
-      title: "Clashing Hack B",
-      start: "2027-01-17",
-      end: "2027-01-18",
-      startUTC: "2027-01-17T05:00:00Z",
-      endUTC: "2027-01-19T05:00:00Z",
-      mode: "In person",
-    },
-    {
-      id: "ev_feb_ok",
-      title: "Feb Hack C",
-      start: "2027-02-06",
-      end: "2027-02-07",
-      startUTC: "2027-02-06T05:00:00Z",
-      endUTC: "2027-02-08T05:00:00Z",
-      mode: "In person",
-    },
-    {
-      id: "ev_mar_busy",
-      title: "March Hack D",
-      start: "2027-03-20",
-      end: "2027-03-21",
-      startUTC: "2027-03-20T05:00:00Z",
-      endUTC: "2027-03-22T05:00:00Z",
-      mode: "In person",
-    },
-  ];
-
-  const squad = [
-    { id: "m1", name: "Alice", availableFrom: "2027-01-10", availableUntil: "2027-03-30" },
-    { id: "m2", name: "Bob", availableFrom: "2027-01-10", availableUntil: "2027-02-20" },
-  ];
-
-  const plan = Teams.planSquadWeekends(events, squad, {
-    bufferHours: 48,
-    nowMs: Date.parse("2026-12-28T12:00:00Z"),
-  });
-  assert.deepEqual(plan.exportIds, ["ev_jan_a", "ev_feb_ok"]);
-  assert.equal(plan.clashes.length, 1);
-  assert.equal(plan.clashes[0].event.id, "ev_jan_clash");
-  assert.equal(plan.partial.length, 1);
-  assert.equal(plan.partial[0].event.id, "ev_mar_busy");
-});
-
-test("Hosted Organizer Application submits quickfill and organizer acceptance confirms team status", () => {
-  const store = Teams.createStore({ storage: memoryStorage() });
-  store.saveHostedApp("hackcanada27", {
-    welcomeNote: "Welcome to Hack Canada!",
-    teamSizeLimit: 4,
-    requireResume: true,
-    customQuestions: [{ id: "q1", label: "Favorite track?", required: true }],
-  });
-  const cfg = store.getHostedApp("hackcanada27");
-  assert.equal(cfg.welcomeNote, "Welcome to Hack Canada!");
-  assert.equal(cfg.requireResume, true);
-
-  store.createTeam({
-    name: "Waterloo Crew",
-    eventId: "hackcanada27",
-    creator: { id: "u1", name: "Ahaan", roles: ["ai"] },
-  });
-
-  let state = store.submitHostedApplication({
-    eventId: "hackcanada27",
-    applicantId: "u1",
-    name: "Ahaan",
-    email: "ahaan@uwaterloo.ca",
-    school: "University of Waterloo",
-    teamName: "Waterloo Crew",
-    customAnswers: { q1: "AI Agents" },
-  });
-  assert.equal(state.submissions.length, 1);
-  assert.equal(state.statuses.hackcanada27, "applied");
-
-  state = store.reviewSubmission(state.submissions[0].id, "accepted");
-  assert.equal(state.submissions[0].status, "accepted");
-  assert.equal(state.statuses.hackcanada27, "accepted");
-  assert.equal(state.verifiedAccepted.hackcanada27, true);
-  assert.equal(state.teams[0].members[0].status, "accepted");
 });

@@ -40,10 +40,11 @@ def auth_config():
     anon_key = _env_value("SUPABASE_ANON_KEY")
     configured = bool(url and anon_key)
     return {
-        "mode": "supabase" if configured else "local",
+        "mode": "supabase" if configured else "disabled",
+        "enabled": configured,
         "supabaseUrl": url if configured else "",
         "supabaseAnonKey": anon_key if configured else "",
-        "providers": ["google", "github", "email"],
+        "providers": ["google", "github", "email"] if configured else [],
     }
 
 

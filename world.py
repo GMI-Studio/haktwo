@@ -179,11 +179,14 @@ def _same(a, b):
         return True
     if not near:
         return False
-    online = a["mode"] == "Online", b["mode"] == "Online"
-    if all(online):
+    modes = {a["mode"], b["mode"]}
+    if modes == {"Online"}:
+        place = True
+    elif modes == {"Online", "Hybrid"} and exact:
+        # Directories frequently list a Hybrid event as Online on identical dates.
         place = True
     else:
-        place = not any(online) and bool(_cities(a["city"]) & _cities(b["city"]))
+        place = "Online" not in modes and bool(_cities(a["city"]) & _cities(b["city"]))
     link = _link(a["url"]) == _link(b["url"])
     if _title(a["title"])[0] == _title(b["title"])[0]:
         return place or link

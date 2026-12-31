@@ -239,12 +239,10 @@
 
   // Prefill team profile strictly from public-safe fields in browser storage.
   // Never reads kitResume, kitAbout, or kitProject (those stay in the browser).
+  // Never guesses starter skills — leave blank until user enters or syncs real repos.
   function draftProfileFromBrowser({ prefs = {}, kit = {}, user = {} } = {}) {
-    const provider = user.provider || "email";
     const ghHandle = normalizeHandle(kit.kitGithub || user.githubHandle || "");
     const devpostHandle = normalizeHandle(user.devpostHandle || "");
-    const suggestedSkills =
-      provider === "github" ? ["JavaScript", "Python", "Git"] : [];
     return {
       name: cleanText(kit.kitName || user.name || "", 100),
       school: cleanText(kit.kitSchool || "", 120),
@@ -270,7 +268,7 @@
       devpostHandle,
       devpostConnected: Boolean(devpostHandle),
       roles: [],
-      skills: suggestedSkills,
+      skills: [],
       goal: "",
       hackathonYears: "",
       hackathonsAttended: 0,
@@ -415,7 +413,9 @@
     const mode =
       config.mode === "supabase" && config.supabaseUrl && config.supabaseAnonKey
         ? "supabase"
-        : "local";
+        : config.mode === "disabled" || config.enabled === false
+          ? "disabled"
+          : "local";
     const supabaseUrl = (config.supabaseUrl || "").replace(/\/+$/, "");
     const supabaseAnonKey = config.supabaseAnonKey || "";
 
@@ -464,14 +464,25 @@
       return all && typeof all === "object" && all[userId] ? all[userId] : null;
     }
 
-    function saveProfile(userId, profile) {
+    function saveProfile(userId, profile, { skipRemote = false } = {}) {
       const clean = sanitizeProfile({ ...profile, confirmed: true });
       const all = readJson(PROFILES_KEY, {});
       all[userId] = { ...clean, updatedAt: new Date().toISOString() };
       writeJson(PROFILES_KEY, all);
-      if (mode === "supabase") {
+      if (mode === "supabase" && !skipRemote) {
         syncProfileToSupabase(userId, all[userId]).catch(() => {});
       }
+      return all[userId];
+    }
+
+    async function saveProfileRemote(userId, profile) {
+      const clean = sanitizeProfile({ ...profile, confirmed: true });
+      if (mode === "supabase") {
+        await syncProfileToSupabase(userId, clean);
+      }
+      const all = readJson(PROFILES_KEY, {});
+      all[userId] = { ...clean, updatedAt: new Date().toISOString() };
+      writeJson(PROFILES_KEY, all);
       return all[userId];
     }
 
@@ -586,8 +597,21 @@
         const refreshed = await refreshSession();
         if (refreshed?.accessToken) res = await send(refreshed.accessToken);
       }
-      if (!res.ok) return null;
       const text = await res.text();
+      if (!res.ok) {
+        let msg = "Could not save changes to Supabase (" + res.status + ").";
+        try {
+          const parsed = text ? JSON.parse(text) : null;
+          if (parsed?.message) msg = parsed.message;
+          else if (parsed?.error_description) msg = parsed.error_description;
+          else if (parsed?.hint) msg = parsed.hint;
+        } catch {
+          if (text) msg = text.slice(0, 160);
+        }
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
       return text ? JSON.parse(text) : true;
     }
 
@@ -612,6 +636,12 @@
             updated_at: new Date().toISOString(),
           },
         });
+      } else {
+        // Clearing contact deletes any previously saved contact row in Postgres.
+        await rest("contacts?user_id=eq." + encodeURIComponent(userId), {
+          method: "DELETE",
+          prefer: "return=minimal",
+        });
       }
       return true;
     }
@@ -623,7 +653,7 @@
       if (!status) {
         await rest(
           "going?user_id=eq." + encodeURIComponent(uid) + "&event_id=eq." + encodeURIComponent(eventId),
-          { method: "DELETE" },
+          { method: "DELETE", prefer: "return=minimal" },
         );
         return true;
       }
@@ -660,9 +690,9 @@
       });
       const created = Array.isArray(rows) ? rows[0] : null;
       if (!created?.id) return null;
-      await rest("team_members?on_conflict=team_id,user_id", {
+      await rest("team_members", {
         method: "POST",
-        prefer: "resolution=merge-duplicates,return=minimal",
+        prefer: "return=minimal",
         body: {
           team_id: created.id,
           user_id: uid,
@@ -681,7 +711,7 @@
           encodeURIComponent(teamId) +
           "&user_id=eq." +
           encodeURIComponent(session.user.id),
-        { method: "DELETE" },
+        { method: "DELETE", prefer: "return=minimal" },
       );
       return true;
     }
@@ -704,43 +734,33 @@
       return Array.isArray(rows) && rows[0]?.id ? rows[0].id : null;
     }
 
-    async function syncRespondRequest(reqId, decision, { teamId = "", memberId = "" } = {}) {
+    async function syncAcceptRequest(reqId) {
+      const session = getSession();
+      if (mode !== "supabase" || !session?.accessToken || !isUuid(reqId)) return null;
+      return rest("rpc/accept_team_request", {
+        method: "POST",
+        body: { p_request_id: reqId },
+      });
+    }
+
+    async function syncDeclineRequest(reqId) {
       const session = getSession();
       if (mode !== "supabase" || !session?.accessToken || !isUuid(reqId)) return false;
-      const status = decision === "accepted" ? "accepted" : "declined";
       await rest("requests?id=eq." + encodeURIComponent(reqId), {
         method: "PATCH",
         prefer: "return=minimal",
-        body: { status },
+        body: { status: "declined" },
       });
-      if (status === "accepted" && isUuid(teamId) && isUuid(memberId)) {
-        await rest("team_members?on_conflict=team_id,user_id", {
-          method: "POST",
-          prefer: "resolution=merge-duplicates,return=minimal",
-          body: { team_id: teamId, user_id: memberId, roles: [], status: "applied" },
-        });
-      }
       return true;
     }
 
-    async function syncFriend(friendId, isAdd = true) {
+    async function syncCancelRequest(reqId) {
       const session = getSession();
-      if (mode !== "supabase" || !session?.accessToken || !isUuid(friendId)) return false;
-      const uid = session.user.id;
-      if (!isAdd) {
-        await rest(
-          "friends?user_id=eq." +
-            encodeURIComponent(uid) +
-            "&friend_id=eq." +
-            encodeURIComponent(friendId),
-          { method: "DELETE" },
-        );
-        return true;
-      }
-      await rest("friends?on_conflict=user_id,friend_id", {
-        method: "POST",
-        prefer: "resolution=merge-duplicates,return=minimal",
-        body: { user_id: uid, friend_id: friendId, status: "friends" },
+      if (mode !== "supabase" || !session?.accessToken || !isUuid(reqId)) return false;
+      await rest("requests?id=eq." + encodeURIComponent(reqId), {
+        method: "PATCH",
+        prefer: "return=minimal",
+        body: { status: "cancelled" },
       });
       return true;
     }
@@ -755,7 +775,7 @@
             encodeURIComponent(uid) +
             "&blocked_id=eq." +
             encodeURIComponent(blockedId),
-          { method: "DELETE" },
+          { method: "DELETE", prefer: "return=minimal" },
         );
         return true;
       }
@@ -767,65 +787,40 @@
       return true;
     }
 
-    async function syncHostedApp(eventId, cfg) {
+    async function syncAlert(eventId, enabled = true) {
       const session = getSession();
       if (mode !== "supabase" || !session?.accessToken || !eventId) return false;
-      await rest("hosted_applications?on_conflict=event_id", {
+      const uid = session.user.id;
+      if (!enabled) {
+        await rest(
+          "alerts?user_id=eq." +
+            encodeURIComponent(uid) +
+            "&event_id=eq." +
+            encodeURIComponent(eventId),
+          { method: "DELETE", prefer: "return=minimal" },
+        );
+        return true;
+      }
+      await rest("alerts?on_conflict=user_id,event_id", {
         method: "POST",
         prefer: "resolution=merge-duplicates,return=minimal",
-        body: {
-          event_id: eventId,
-          organizer_id: session.user.id,
-          welcome_note: cleanText(cfg.welcomeNote, 400),
-          team_size_limit: Math.max(2, Math.min(8, Number.parseInt(String(cfg.teamSizeLimit), 10) || 4)),
-          require_resume: Boolean(cfg.requireResume),
-          custom_questions: Array.isArray(cfg.customQuestions) ? cfg.customQuestions : [],
-          updated_at: new Date().toISOString(),
-        },
+        body: { user_id: uid, event_id: eventId },
       });
       return true;
     }
 
-    async function syncSubmission(payload) {
+    async function syncReport({ targetId, reason, details = "" }) {
       const session = getSession();
-      if (mode !== "supabase" || !session?.accessToken || !payload?.eventId) return null;
-      const rows = await rest("application_submissions?on_conflict=event_id,applicant_id", {
+      if (mode !== "supabase" || !session?.accessToken || !isUuid(targetId)) return false;
+      await rest("reports", {
         method: "POST",
-        prefer: "resolution=merge-duplicates,return=representation",
-        body: {
-          event_id: payload.eventId,
-          applicant_id: session.user.id,
-          name: cleanText(payload.name, 100),
-          email: normalizeEmail(payload.email),
-          school: cleanText(payload.school, 120),
-          program: cleanText(payload.program, 120),
-          year_of_education: cleanText(payload.yearOfEducation, 80),
-          github: cleanText(payload.github, 300),
-          devpost: cleanText(payload.devpost, 300),
-          linkedin: cleanText(payload.linkedin, 300),
-          resume: cleanText(payload.resume, 300),
-          why_attend: cleanText(payload.whyAttend, 1500),
-          proud_project: cleanText(payload.proudProject, 1500),
-          team_name: cleanText(payload.teamName, 80),
-          teammates: Array.isArray(payload.teammates) ? payload.teammates.slice(0, 8) : [],
-          wins_count: sanitizeCount(payload.winsCount),
-          skills: parseSkills(payload.skills),
-          custom_answers: payload.customAnswers && typeof payload.customAnswers === "object" ? payload.customAnswers : {},
-          status: "submitted",
-        },
-      });
-      return Array.isArray(rows) && rows[0]?.id ? rows[0].id : null;
-    }
-
-    async function syncReviewSubmission(subId, decision) {
-      const session = getSession();
-      if (mode !== "supabase" || !session?.accessToken || !isUuid(subId)) return false;
-      const allowed = new Set(["submitted", "accepted", "waitlisted", "declined"]);
-      if (!allowed.has(decision)) return false;
-      await rest("application_submissions?id=eq." + encodeURIComponent(subId), {
-        method: "PATCH",
         prefer: "return=minimal",
-        body: { status: decision },
+        body: {
+          reporter_id: session.user.id,
+          target_id: targetId,
+          reason: cleanText(reason, 120) || "Other",
+          details: cleanText(details, 600),
+        },
       });
       return true;
     }
@@ -835,16 +830,14 @@
       if (mode !== "supabase" || !session?.accessToken) return null;
       const uid = session.user.id;
       const encUid = encodeURIComponent(uid);
-      const [goingRows, teamRows, memberRows, reqRows, friendRows, blockRows, appRows, subRows] =
+      const [goingRows, teamRows, memberRows, reqRows, alertRows, blockRows] =
         await Promise.all([
           rest("going?user_id=eq." + encUid + "&limit=100"),
-          rest("teams?order=created_at.desc&limit=50"),
-          rest("team_members?limit=200"),
-          rest("requests?order=created_at.desc&limit=50"),
-          rest("friends?limit=100"),
+          rest("teams?order=created_at.desc&limit=100"),
+          rest("team_members?limit=400"),
+          rest("requests?order=created_at.desc&limit=100"),
+          rest("alerts?user_id=eq." + encUid + "&limit=100"),
           rest("blocks?blocker_id=eq." + encUid + "&limit=100"),
-          rest("hosted_applications?limit=100"),
-          rest("application_submissions?order=submitted_at.desc&limit=100"),
         ]);
 
       const statuses = {};
@@ -888,54 +881,10 @@
         fromSupabase: true,
       }));
 
-      const friends = (Array.isArray(friendRows) ? friendRows : []).map((f) => ({
-        id: f.user_id === uid ? f.friend_id : f.user_id,
-        status: f.status || "friends",
-        addedAt: f.created_at,
-        fromSupabase: true,
-      }));
-
+      const alerts = (Array.isArray(alertRows) ? alertRows : []).map((a) => a.event_id);
       const blocks = (Array.isArray(blockRows) ? blockRows : []).map((b) => b.blocked_id);
 
-      const hostedApps = {};
-      for (const a of Array.isArray(appRows) ? appRows : []) {
-        hostedApps[a.event_id] = {
-          eventId: a.event_id,
-          enabled: true,
-          teamSizeLimit: a.team_size_limit || 4,
-          requireResume: Boolean(a.require_resume),
-          welcomeNote: a.welcome_note || "",
-          customQuestions: Array.isArray(a.custom_questions) ? a.custom_questions : [],
-          organizerId: a.organizer_id,
-        };
-      }
-
-      const submissions = (Array.isArray(subRows) ? subRows : []).map((s) => ({
-        id: s.id,
-        eventId: s.event_id,
-        applicantId: s.applicant_id,
-        name: s.name,
-        email: s.email,
-        school: s.school || "",
-        program: s.program || "",
-        yearOfEducation: s.year_of_education || "",
-        github: s.github || "",
-        devpost: s.devpost || "",
-        linkedin: s.linkedin || "",
-        resume: s.resume || "",
-        whyAttend: s.why_attend || "",
-        proudProject: s.proud_project || "",
-        teamName: s.team_name || "",
-        teammates: Array.isArray(s.teammates) ? s.teammates : [],
-        winsCount: Number(s.wins_count) || 0,
-        skills: Array.isArray(s.skills) ? s.skills : [],
-        customAnswers: s.custom_answers || {},
-        status: s.status || "submitted",
-        submittedAt: s.submitted_at,
-        fromSupabase: true,
-      }));
-
-      return { statuses, verifiedAccepted, teams, requests, friends, blocks, hostedApps, submissions };
+      return { statuses, verifiedAccepted, teams, requests, alerts, blocks };
     }
 
     async function loadRemoteProfile() {
@@ -1028,6 +977,7 @@
     }
 
     async function signUpEmail({ email, password, name = "" }) {
+      if (mode === "disabled") throw new Error("Sign-in is not enabled on this server.");
       const normEmail = normalizeEmail(email);
       if (!isValidEmail(normEmail)) throw new Error("Enter a valid email address.");
       if (typeof password !== "string" || password.length < 8) {
@@ -1101,6 +1051,7 @@
     }
 
     async function signInEmail({ email, password }) {
+      if (mode === "disabled") throw new Error("Sign-in is not enabled on this server.");
       const normEmail = normalizeEmail(email);
       if (!isValidEmail(normEmail)) throw new Error("Enter a valid email address.");
       if (!password) throw new Error("Enter your password.");
@@ -1152,6 +1103,7 @@
     }
 
     async function sendMagicLink(email) {
+      if (mode === "disabled") throw new Error("Sign-in is not enabled on this server.");
       const normEmail = normalizeEmail(email);
       if (!isValidEmail(normEmail)) throw new Error("Enter a valid email address.");
       if (mode === "supabase") {
@@ -1177,6 +1129,7 @@
 
     // Two sign-ins with the same verified email merge into one account (per spec).
     async function signInProvider(provider, { email, name = "", handle = "" } = {}) {
+      if (mode === "disabled") throw new Error("Sign-in is not enabled on this server.");
       if (mode === "supabase" && (provider === "google" || provider === "github")) {
         return { redirectUrl: buildOAuthUrl(provider) };
       }
@@ -1280,6 +1233,7 @@
       getSession,
       getProfile,
       saveProfile,
+      saveProfileRemote,
       loadRemoteProfile,
       fetchRemoteDirectory,
       loadRemoteWorkspace,
@@ -1287,12 +1241,12 @@
       syncCreateTeam,
       syncLeaveTeam,
       syncSendRequest,
-      syncRespondRequest,
-      syncFriend,
+      syncAcceptRequest,
+      syncDeclineRequest,
+      syncCancelRequest,
       syncBlock,
-      syncHostedApp,
-      syncSubmission,
-      syncReviewSubmission,
+      syncAlert,
+      syncReport,
       refreshSession,
       rest,
       signUpEmail,

@@ -154,6 +154,44 @@ class Merge(Base):
             [x["provider"] for x in event["listings"]], ["MLH", "Globalfeed"]
         )
 
+    def test_hybrid_organizer_merges_online_directory_duplicate_on_exact_dates(self):
+        self.put(
+            "organizer",
+            [
+                row(
+                    "org-devweek",
+                    "DeveloperWeek 2027 Hackathon",
+                    "2027-01-25",
+                    end="2027-02-11",
+                    city="Santa Clara",
+                    region="CA",
+                    country="US",
+                    mode="Hybrid",
+                    provider="Organizer",
+                )
+            ],
+        )
+        self.put(
+            "devpost",
+            [
+                row(
+                    "devpost-30463",
+                    "DeveloperWeek 2027 Hackathon",
+                    "2027-01-25",
+                    end="2027-02-11",
+                    city="Online",
+                    region="Global",
+                    country="",
+                    mode="Online",
+                    provider="Devpost",
+                )
+            ],
+        )
+        [event] = self.combine()
+        self.assertEqual(event["id"], "org-devweek")
+        self.assertEqual(event["mode"], "Hybrid")
+        self.assertEqual(event["aliases"], ["devpost-30463"])
+
     def test_doubtful_matches_stay_apart(self):
         self.put("mlh", [row(title="Alpha Hacks 3")])
         for other in (
