@@ -1,21 +1,16 @@
-"""Public hackathon directory adapter for Devpost (https://devpost.com/hackathons).
+"""Parse previously collected Devpost directory facts.
 
-Uses Devpost's public unauthenticated JSON listing API
-(https://devpost.com/api/hackathons?status[]=upcoming&status[]=open) to fetch
-upcoming and currently open hackathons. Attribution: "Devpost"
-(https://devpost.com/hackathons).
+The listing dates are submission periods. Automated Devpost retrieval is
+disabled. Keep the publisher and source URL as provenance.
 """
 
 from __future__ import annotations
 
-from html.parser import HTMLParser
 import json
 import re
 from datetime import UTC, date, datetime
 from typing import Any
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode, urlsplit
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
 
 from providers.globalfeed import (
     CA_PROVINCE_CODES,
@@ -222,14 +217,8 @@ def _resolve_country(name: str) -> str:
         return code
     return COUNTRY_NAMES.get(raw.lower(), "")
 
-API_URL = "https://devpost.com/api/hackathons"
 SOURCE_URL = "https://devpost.com/hackathons"
 PROVIDER = "Devpost"
-USER_AGENT = "Haktwo/2.0 (+https://devpost.com/hackathons; public API client)"
-TIMEOUT_SECONDS = 15
-MAX_BYTES = 2_000_000
-MAX_PAGES = 3
-PER_PAGE = 40
 MAX_DURATION_DAYS = 60
 
 MONTHS = {
@@ -544,68 +533,6 @@ def parse(payload: bytes | str | dict[str, Any] | list[dict[str, Any]], *, now: 
     return records
 
 
-def download_page(
-    page: int = 1,
-    *,
-    per_page: int = PER_PAGE,
-    timeout: float = TIMEOUT_SECONDS,
-    opener: Any = None,
-) -> bytes:
-    """Download one page of upcoming/open hackathons from Devpost."""
-    query = urlencode(
-        [
-            ("status[]", "upcoming"),
-            ("status[]", "open"),
-            ("per_page", str(per_page)),
-            ("page", str(page)),
-        ]
-    )
-    req = Request(
-        f"{API_URL}?{query}",
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "application/json",
-        },
-    )
-    open_fn = opener if opener is not None else urlopen
-    with open_fn(req, timeout=timeout) as response:
-        status = getattr(response, "status", 200)
-        if status != 200:
-            raise ValueError(f"Unexpected HTTP status {status} from Devpost")
-        raw = response.read(MAX_BYTES + 1)
-    if len(raw) > MAX_BYTES:
-        raise ValueError("Devpost response exceeds size limit")
-    return raw
-
-
-def fetch(
-    *,
-    timeout: float = TIMEOUT_SECONDS,
-    now: datetime | None = None,
-    opener: Any = None,
-    max_pages: int = MAX_PAGES,
-) -> list[dict[str, Any]]:
-    """Fetch and normalize upcoming/open hackathons from Devpost."""
-    all_items: list[dict[str, Any]] = []
-    for page in range(1, max_pages + 1):
-        raw = download_page(page, timeout=timeout, opener=opener)
-        try:
-            body = json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as err:
-            raise ValueError("Invalid Devpost JSON response") from err
-        batch = body.get("hackathons") if isinstance(body, dict) else None
-        if not isinstance(batch, list) or not batch:
-            break
-        all_items.extend(batch)
-        if len(batch) < PER_PAGE:
-            break
-
-    records = parse(all_items, now=now)
-    if not records:
-        raise ValueError("Devpost returned no valid upcoming or open hackathons")
-    return records
-
-
 _HANDLE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$")
 
 
@@ -621,180 +548,15 @@ def normalize_devpost_handle(raw: str) -> str:
     return text
 
 
-class _DevpostProfileHTMLParser(HTMLParser):
-    """Lightweight stdlib HTML parser for public Devpost profile pages."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.projects: list[dict[str, Any]] = []
-        self.achievements: list[str] = []
-        self.skills: list[str] = []
-        self._in_entry = False
-        self._entry_depth = 0
-        self._current: dict[str, Any] | None = None
-        self._capture_field: str | None = None
-        self._buf: list[str] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        attr = {k: (v or "") for k, v in attrs}
-        cls = set(attr.get("class", "").split())
-
-        if "software-entry" in cls or "gallery-item" in cls:
-            self._in_entry = True
-            self._entry_depth = 1
-            self._current = {
-                "title": "",
-                "tagline": "",
-                "url": "",
-                "hackathon": "",
-                "prize": "",
-                "winner": False,
-                "builtWith": [],
-            }
-            return
-
-        if self._in_entry and self._current is not None:
-            self._entry_depth += 1
-            if tag == "a" and not self._current["url"]:
-                href = attr.get("href", "")
-                if "/software/" in href:
-                    self._current["url"] = (
-                        href if href.startswith("http") else "https://devpost.com" + href
-                    )
-            if "winner" in cls or "winner-label" in cls:
-                self._current["winner"] = True
-                self._capture_field = "prize"
-                self._buf = []
-            elif tag in ("h5", "h4", "h3") and not self._current["title"]:
-                self._capture_field = "title"
-                self._buf = []
-            elif "tagline" in cls and not self._current["tagline"]:
-                self._capture_field = "tagline"
-                self._buf = []
-            elif "challenge-name" in cls or "hackathon-name" in cls:
-                self._capture_field = "hackathon"
-                self._buf = []
-            return
-
-        if "cp-tag" in cls or "skill-tag" in cls:
-            self._capture_field = "skill"
-            self._buf = []
-        elif "achievement-title" in cls or "badge-name" in cls:
-            self._capture_field = "achievement"
-            self._buf = []
-
-    def handle_data(self, data: str) -> None:
-        if self._capture_field is not None:
-            self._buf.append(data)
-
-    def handle_endtag(self, tag: str) -> None:
-        if self._capture_field is not None:
-            text = _clean_text("".join(self._buf), max_len=200)
-            if text:
-                if self._capture_field == "skill" and text not in self.skills:
-                    self.skills.append(text)
-                elif self._capture_field == "achievement" and text not in self.achievements:
-                    self.achievements.append(text)
-                elif self._current is not None and self._capture_field in (
-                    "title",
-                    "tagline",
-                    "hackathon",
-                    "prize",
-                ):
-                    self._current[self._capture_field] = text
-            self._capture_field = None
-            self._buf = []
-
-        if self._in_entry:
-            self._entry_depth -= 1
-            if self._entry_depth <= 0:
-                if self._current and self._current.get("title"):
-                    self.projects.append(self._current)
-                self._in_entry = False
-                self._current = None
-
-
-def parse_profile_html(html: str, handle: str) -> dict[str, Any]:
-    """Extract public projects, wins, achievements, and skills from Devpost HTML."""
-    parser = _DevpostProfileHTMLParser()
-    parser.feed(html)
-    projects = parser.projects[:12]
-    wins = [
-        p["hackathon"] or p["title"]
-        for p in projects
-        if p.get("winner") or p.get("prize")
-    ]
-    achievements = list(parser.achievements[:12])
-    if wins and not any("winner" in a.lower() for a in achievements):
-        achievements.insert(0, f"{len(wins)}x Hackathon Winner")
-    return {
-        "ok": True,
-        "handle": handle,
-        "profileUrl": f"https://devpost.com/{handle}",
-        "projects": projects,
-        "winsCount": len(wins),
-        "wonHackathons": wins[:8],
-        "achievements": achievements,
-        "skills": parser.skills[:8],
-    }
-
-
-def fetch_profile(
-    raw_handle: str,
-    *,
-    timeout: float = 10.0,
-    opener: Any = None,
-) -> dict[str, Any]:
-    """Attempt a polite public GET of https://devpost.com/<handle>.
-
-    Devpost protects profile HTML behind bot-mitigation (HTTP 403) for automated
-    clients; when blocked, returns a clean structured fallback without bypassing.
-    """
+def fetch_profile(raw_handle: str) -> dict[str, Any]:
+    """Keep the old profile endpoint available without contacting Devpost."""
     handle = normalize_devpost_handle(raw_handle)
     if not handle:
         raise ValueError("Enter a valid Devpost username.")
-
-    profile_url = f"https://devpost.com/{handle}"
-    req = Request(
-        profile_url,
-        headers={
-            "User-Agent": USER_AGENT,
-            "Accept": "text/html",
-        },
-    )
-    open_fn = opener if opener is not None else urlopen
-    try:
-        with open_fn(req, timeout=timeout) as response:
-            status = getattr(response, "status", 200)
-            if status != 200:
-                return {
-                    "ok": False,
-                    "blocked": status == 403,
-                    "handle": handle,
-                    "profileUrl": profile_url,
-                    "message": "Devpost limits automatic profile imports. You can still link your handle and add your projects & wins directly.",
-                }
-            raw = response.read(MAX_BYTES + 1)
-        html = raw.decode("utf-8", errors="ignore")
-        return parse_profile_html(html, handle)
-    except HTTPError as err:
-        return {
-            "ok": False,
-            "blocked": err.code == 403,
-            "notFound": err.code == 404,
-            "handle": handle,
-            "profileUrl": profile_url,
-            "message": (
-                f"No Devpost profile found for @{handle}."
-                if err.code == 404
-                else "Devpost doesn't offer a public profile API for automated imports — your handle is linked, and you can add your Devpost projects & wins below."
-            ),
-        }
-    except (URLError, TimeoutError, OSError):
-        return {
-            "ok": False,
-            "blocked": False,
-            "handle": handle,
-            "profileUrl": profile_url,
-            "message": "Could not reach Devpost right now. Your handle is linked — add your projects & wins below.",
-        }
+    return {
+        "ok": False,
+        "disabled": True,
+        "handle": handle,
+        "profileUrl": f"https://devpost.com/{handle}",
+        "message": "Automatic Devpost imports are unavailable. Add your project links manually.",
+    }

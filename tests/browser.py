@@ -425,9 +425,12 @@ def journey(b, origin, width, height, record=False):
         has_kit = p.locator("#kitName").count() > 0
         if has_kit:
             p.locator("#kitName").fill("Ada Lovelace")
-        p.locator("#prefs .cta").click()
+        p.get_by_role("button", name="Save profile", exact=True).click()
 
+        expect(p.locator("#profileSavedNote")).to_contain_text("Saved")
+        p.locator("#profileBack").press("Enter")
         expect(p.locator("#prefs")).to_be_hidden()
+        expect(p.locator("#forYou")).to_be_focused()
         expect(p.locator("#forYou")).to_contain_text("Toronto")
         expect(p.locator("#sort")).to_have_value("match")
         # MakeUofT 2027 matches CA + Toronto + In person + Hardware and is open.
@@ -461,6 +464,7 @@ def journey(b, origin, width, height, record=False):
             p.locator("#kitClear").click()
             expect(p.locator("#kitName")).to_have_value("")
         p.locator("#prefClear").click()
+        p.locator("#profileBack").click()
         expect(p.locator("#forYou")).not_to_contain_text("Toronto")
         expect(p.locator("#sort")).to_have_value("cutoff")
         expect(p.locator("#savedCount")).to_have_text("3")

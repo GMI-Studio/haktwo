@@ -19,7 +19,7 @@ visitor ── TLS ──> Caddy ──> Gunicorn, 4 workers ──> catalog hel
 ```
 
 - `production.py` is read only. It keeps the catalog and its compressed responses in memory, never opens SQLite, and never serves project search or an imported archive.
-- Saved events, the profile and the application kit stay in the visitor's browser. Any number of copies of the server can answer any request.
+- Saved events, ranking preferences and the application kit stay in the visitor’s browser. Signed-in team profiles, event intent and invitations use Supabase. Any copy of the Python server can serve the public catalog.
 - `/events` and static files are the same for everyone and can be cached. `/plan`, `/saved.ics` and `/cutoffs.ics` carry a visitor's saved ids in the address, so they are `no-store`, and the server drops query strings before logging.
 - A refresh keeps the last good feed when a source fails or shrinks. Running workers pick up new files within a minute, with no restart.
 
@@ -70,3 +70,12 @@ December 28, 2026, on one Mac (Docker Desktop, 4 workers), with 264 events (281 
 4. Add rate limiting at the host or a CDN. The server caps each request but does not limit how many one client sends.
 5. Try it on real phones and in Safari. Browser tests so far run in Chrome.
 
+
+
+## Team-matching pilot
+
+Use a disposable Supabase project to rehearse the database upgrade before pointing a public deployment at it. Apply the checked-in migrations in order. An existing database on the baseline schema receives the new migration. Preserve the legacy organizer records and confirm they are inaccessible through the participant app. Run the live Supabase tests with the credentials for the disposable project. The suite creates and removes synthetic users. Members of existing teams can confirm contact sharing on their team card. Before distributing the bundled Devpost snapshot, confirm permission or omit it from the public catalog.
+
+Start with one university community and one upcoming hackathon. Confirm participants can find a same-campus or nearby teammate, exchange an invitation, join and leave a team, and delete an account. Verify the invitation note stays between the participants and contact visibility ends when they stop sharing a team. Education stage is self-reported. Start with university students while the team evaluates how to verify ages and moderate a wider rollout.
+
+Track how many eligible participants get a response and form a team for that event. A pilot helps establish whether enough people are looking at the same time.

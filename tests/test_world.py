@@ -191,6 +191,7 @@ class Merge(Base):
         self.assertEqual(event["id"], "org-devweek")
         self.assertEqual(event["mode"], "Hybrid")
         self.assertEqual(event["aliases"], ["devpost-30463"])
+        self.assertNotIn("dateKind", event)
 
     def test_doubtful_matches_stay_apart(self):
         self.put("mlh", [row(title="Alpha Hacks 3")])

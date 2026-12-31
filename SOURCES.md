@@ -37,7 +37,7 @@ Coverage is strongest in the United States, Canada, the United Kingdom, continen
 ### Terms
 
 - **MLH.** Its [terms](https://www.mlh.com/terms) allow personal, non-commercial use and restrict republishing without written consent. MLH has not given consent. The project owner decided on December 28, 2026 to show MLH listings on the public site anyway, as facts only (title, dates, place and format) with a link to MLH's page. They are fetched daily and never committed. No MLH descriptions, logos or artwork are used. To remove them, stop the MLH refresh and delete `mlh.json`.
-- **Devpost.** Its [terms](https://info.devpost.com/legal/devpost/terms-of-service) bar automated access. No Devpost data is used. VisionHacks and four organizers' application links lead there and were not opened by the link check.
+- **Devpost.** The bundled `catalog/devpost.json` is an existing directory snapshot kept for discovery during review. Its dates are submission windows. Haktwo excludes these dates from attendance plans and attendance calendar exports unless another reviewed source supplies event dates. Automated refresh and profile import are disabled. Confirm redistribution permission before including the snapshot in a public release. See [Devpost's terms](https://info.devpost.com/legal/devpost/terms-of-service).
 - **Devfolio.** Its robots file refuses bulk collectors, so it is not a source. One organizer’s application link (Convergence 1.0) leads there and was not opened.
 - **Hackathons UK.** Used to find organizer pages, which were then checked.
 

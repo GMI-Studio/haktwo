@@ -33,7 +33,7 @@ python3 app.py health                     # inspect provider freshness and error
 - **Organizer records** (`catalog/organizer.json` and `events.csv`) are read-only during refresh and take priority when merging duplicates.
 - **Hack Club Hackathons** (`providers/globalfeed.py`) reads the public [Hack Club Hackathons API](https://hackathons.hackclub.com/data) with attribution.
 - **MLH** (`providers/mlh.py`) extracts factual schedule fields (title, dates, location, format) and links back via **View on MLH** without copying descriptions, logos or artwork. MLH listings are fetched daily by refresh on a live instance and are **never committed to Git** (`catalog/mlh.json` is gitignored).
-- **Devpost** is never accessed automatically.
+- **Devpost** discovery uses an existing snapshot with links to the source. Its ranges show submission periods. Verify attendance on the event page before planning travel. Haktwo does not automatically refresh this snapshot or import Devpost profiles.
 
 Each refresh validates every row, rejects empty, invalid, stale or truncated feeds without overwriting the last good snapshot, records source health for the **Sources** tab (`/catalog-health`), and remembers merged aliases in `catalog/registry.json` so saved bookmarks and calendar UIDs survive across refreshes.
 

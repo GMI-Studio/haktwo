@@ -25,7 +25,9 @@ const query = (ids) => new URLSearchParams(ids.map((id) => ["id", id]));
 const ics = (ids) => "/saved.ics?" + query(ids);
 const cutoffIcs = (ids) => "/cutoffs.ics?" + query(ids);
 const overlap = (a, b) =>
+  hasAttendance(a) && hasAttendance(b) &&
   a.id !== b.id && a.startUTC < b.endUTC && b.startUTC < a.endUTC;
+const hasAttendance = (e) => e.dateKind !== "submission";
 const count = (n) => n + (n === 1 ? " hackathon" : " hackathons");
 const compact = matchMedia("(max-width:1020px)");
 const PAGE = 40;
@@ -352,8 +354,10 @@ function star(parent, e) {
 // Application state and "today" come from the server clock.
 const applicationOf = (e) =>
   e.application || { state: "unknown", next: null, windows: {} };
-const isPast = (e) => Date.parse(e.endUTC) <= clock;
-const isOn = (e) => Date.parse(e.startUTC) <= clock && !isPast(e);
+const isPast = (e) => (hasAttendance(e)
+  ? Date.parse(e.endUTC)
+  : Date.parse(e.end + "T00:00Z") + 1.5 * D) <= clock;
+const isOn = (e) => hasAttendance(e) && Date.parse(e.startUTC) <= clock && !isPast(e);
 const possible = (state) =>
   ["open", "before", "check", "upcoming"].includes(state);
 const bucket = (e) => {
@@ -560,7 +564,8 @@ function detail(el, e) {
   add(
     el,
     "p",
-    range(e) + ", " + e.end.slice(0, 4) + " · " + e.mode + (isOn(e) ? " · On now" : ""),
+    (hasAttendance(e) ? "" : "Submission window · ") +
+      range(e) + ", " + e.end.slice(0, 4) + " · " + e.mode + (isOn(e) ? " · On now" : ""),
     "when",
   );
   const dl = add(el, "dl");
@@ -642,9 +647,11 @@ function detail(el, e) {
     ).className = "cta";
   const links = add(actions, "span", "", "links");
   if (canApply && site && site !== form) external(links, "Event site ↗", site);
-  const calendar = add(links, "a", "Add to calendar ↓");
-  calendar.href = ics([e.id]);
-  calendar.download = "";
+  if (hasAttendance(e)) {
+    const calendar = add(links, "a", "Add to calendar ↓");
+    calendar.href = ics([e.id]);
+    calendar.download = "";
+  }
   if (exportable(e)) {
     const deadlines = add(links, "a", "Add deadlines ↓");
     deadlines.href = cutoffIcs([e.id]);
@@ -954,6 +961,7 @@ function annotate(row, e, group) {
     if (good || bad) text = (good ? "✓ " : "") + list[0];
   }
   const venue = !group && e.venue !== e.city ? e.venue : "";
+  if (!hasAttendance(e)) text = [text, "Submission window"].filter(Boolean).join(" · ");
   text ||= [
     isOn(e) ? "On now" : "",
     row.classList.contains("hub") ? venue || theme(e) : theme(e) || venue,
@@ -1184,7 +1192,7 @@ function render() {
   if ($("mobile").open) detail($("sheet"), selected);
   $("export").textContent =
     shown.length === shortlist.length ? "All saved ↓" : "All results ↓";
-  $("export").href = ics(shown.map((e) => e.id));
+  $("export").href = ics(shown.filter(hasAttendance).map((e) => e.id));
   drawPlan(shown);
 }
 function drawHint() {
@@ -1248,6 +1256,7 @@ async function drawSources() {
     const label = {
       mlh: "MLH",
       globalfeed: "Hack Club Hackathons",
+      devpost: "Devpost",
       organizer: OWN,
     };
     drawProviders(
@@ -1306,6 +1315,7 @@ function drawProviders(health) {
       "small",
       read ? "Read " + String(read).slice(0, 10) : "Not read yet",
     );
+    if (report?.refreshEnabled === false && name === "Devpost") note.textContent += " · Snapshot";
     if (report?.error) {
       note.textContent += " · Last refresh failed";
       note.title = String(report.error);
@@ -1432,6 +1442,10 @@ function slideTab() {
 }
 function navigate(to) {
   if (to === "teamsTab" && !authEnabled()) to = "browse";
+  if (teamsRefreshTimer) {
+    clearInterval(teamsRefreshTimer);
+    teamsRefreshTimer = 0;
+  }
   if (to !== "profileTab") previousTab = to;
   tab = to;
   for (const btn of document.querySelectorAll("nav button"))
@@ -1444,6 +1458,7 @@ function navigate(to) {
   $("research").hidden = tab !== "projects";
   $("sources").hidden = tab !== "archive";
   $("profilePage").hidden = tab !== "profileTab";
+  $("forYou").setAttribute("aria-expanded", String(tab === "profileTab"));
   $("teamsPage").hidden = tab !== "teamsTab";
   $("note").textContent =
     tab === "projects"
@@ -1463,6 +1478,13 @@ function navigate(to) {
   } else if (tab === "teamsTab") {
     drawTeamsPage();
     refreshRemoteSupabaseData();
+    teamsRefreshTimer = setInterval(() => {
+      if (!document.hidden && !teamsLoading && !noteOpenFor &&
+          !$("teamsPage").contains(document.activeElement) &&
+          !$("reportDialog").open && !$("publicProfileDialog").open) {
+        refreshRemoteSupabaseData();
+      }
+    }, 60_000);
     window.scrollTo(0, 0);
   } else {
     view = tab === "saved";
@@ -1536,15 +1558,16 @@ async function drawPlan(results) {
     .map((e) => [e.id, { text: "Outside your plan" }]);
   const pin = $("pin");
   pin.replaceChildren(new Option("No preference", ""));
-  for (const e of plannable) pin.append(new Option(e.title, e.id));
-  pin.value = plannable.some((e) => e.id === priority) ? priority : "";
+  const attendance = results.filter(hasAttendance);
+  for (const e of plannable.filter(hasAttendance)) pin.append(new Option(e.title, e.id));
+  pin.value = [...pin.options].some((option) => option.value === priority) ? priority : "";
   const pending = plannable.filter((e) => !marks[e.id] && exportable(e));
   $("cutoffExport").hidden = !pending.length;
   if (pending.length)
     $("cutoffExport").href = cutoffIcs(pending.map((e) => e.id));
   if (!plannable.length) {
     $("planExport").hidden = true;
-    $("export").hidden = false;
+    $("export").hidden = !attendance.length;
     drawNotes(skipped);
     drawApply([], {});
     return;
@@ -1556,13 +1579,14 @@ async function drawPlan(results) {
     const plan = await json("/plan?" + params);
     if (version !== planVersion) return;
     const link = $("planExport");
-    link.hidden = false;
+    link.hidden = !plan.keep.length;
     link.href = ics(plan.keep);
     link.textContent = "Export " + count(plan.keep.length) + " ↓";
-    $("export").hidden = plan.keep.length === results.length;
+    $("export").hidden = !attendance.length || plan.keep.length === attendance.length;
     drawNotes([
       ...skipped,
       ...plan.keep.map((id) => [id, { text: "✓ In plan", fits: true }]),
+      ...(plan.unscheduled || []).map((id) => [id, { text: "Attendance dates unconfirmed" }]),
       ...Object.entries(plan.excluded).map(([id, reasons]) => [
         id,
         {
@@ -1582,7 +1606,7 @@ async function drawPlan(results) {
     if (version !== planVersion) return;
     drawNotes(skipped);
     $("planExport").hidden = true;
-    $("export").hidden = false;
+    $("export").hidden = !attendance.length;
     $("applySection").hidden = false;
     $("cutoffExport").hidden = true;
     $("apply").replaceChildren();
@@ -1594,7 +1618,7 @@ async function drawPlan(results) {
       $("saved").focus({ preventScroll: true });
     };
     $("notice").textContent =
-      "Schedule unavailable. All saved hackathons can still be exported.";
+      "Schedule unavailable. You can still export saved attendance dates.";
   }
 }
 
@@ -1667,7 +1691,12 @@ $("lookup").oninput = drawSources;
 $("lookup").oninput = drawSheet;
 $("partial").onchange = drawSheet;
 $("forYou").onclick = () => openProfile($("forYou"), "prefCountry");
-$("profileBack").onclick = () => navigate(previousTab || "browse");
+$("profileBack").onclick = () => {
+  navigate(previousTab || "browse");
+  const target = opener?.button;
+  (target?.isConnected && target.getClientRects().length ? target : $(tab)).focus();
+  opener = null;
+};
 $("prefs").onsubmit = async (event) => {
   event.preventDefault();
   showProfileError("");
@@ -1728,7 +1757,6 @@ const authApi = window.HaktwoAuth;
 let authClient = authApi ? authApi.createClient({ config: { mode: "disabled", enabled: false } }) : null;
 let authTab = "signup";
 let authContextEvent = null;
-let activeProvider = "";
 let deleteArmed = false;
 
 function authEnabled() {
@@ -1797,7 +1825,7 @@ function drawTeamBox(el, e) {
   const session = currentSession();
   const state = teamsStore ? teamsStore.load() : { statuses: {} };
   const myStatus = state.statuses[e.id] || (marks[e.id] === "applied" ? "applied" : "");
-  const checkIn = session && teamsApi?.needsCheckInReminder?.(e, myStatus, clock);
+  const checkIn = session && hasAttendance(e) && teamsApi?.needsCheckInReminder?.(e, myStatus, clock);
 
   add(info, "strong", checkIn ? "Did you get in to " + e.title + "?" : "Teams");
   add(
@@ -1849,38 +1877,14 @@ function setAuthTab(mode) {
       "."
     : authTab === "signup"
       ? "Build your hacker profile and form teams before the hackathon starts."
-      : "Welcome back. Sign in with Google, GitHub, Devpost, or email.";
+      : "Sign in with Google, GitHub, or email.";
   $("authNameWrap").hidden = authTab !== "signup";
   $("authSubmitBtn").textContent =
     authTab === "signup" ? "Create account" : "Sign in";
   $("authPassword").autocomplete =
     authTab === "signup" ? "new-password" : "current-password";
   $("authMagicBtn").hidden = authTab !== "signin";
-  $("authProviderForm").hidden = true;
-  activeProvider = "";
   setAuthMessage();
-}
-
-function openProviderStep(provider) {
-  if (!authEnabled()) return;
-  setAuthMessage();
-  if (provider === "google" || provider === "github") {
-    location.assign(authClient.buildOAuthUrl(provider));
-    return;
-  }
-  if (provider !== "devpost") return;
-  activeProvider = provider;
-  $("authProviderLabel").textContent = "Continue with Devpost";
-  $("authProviderHint").textContent =
-    "Enter your Devpost username and email. We'll email you a verified Supabase sign-in link and link your Devpost profile.";
-  $("authProviderHandleWrap").hidden = false;
-  $("authProviderHandleLabel").textContent = "Devpost username";
-  $("authProviderHandle").placeholder = "your-handle";
-  $("authProviderHandle").value = "";
-  $("authProviderEmail").value = kit.kitEmail || "";
-  $("authProviderName").value = kit.kitName || "";
-  $("authProviderForm").hidden = false;
-  $("authProviderHandle").focus();
 }
 
 function syncContactPlaceholder() {
@@ -1969,8 +1973,8 @@ function drawProfileAccountBanner() {
   const signOutBtn = add(actions, "button", "Sign out", "filter");
   signOutBtn.type = "button";
   signOutBtn.onclick = async () => {
+    clearTeamWorkspace();
     await authClient.signOut();
-    remoteDirectoryHackers = [];
     drawAccountButton();
     populateProfileForm();
     render();
@@ -1983,12 +1987,22 @@ function drawProfileAccountBanner() {
       delBtn.textContent = "Confirm delete?";
       return;
     }
-    await authClient.deleteAccount();
-    remoteDirectoryHackers = [];
-    deleteArmed = false;
-    drawAccountButton();
-    populateProfileForm();
-    render();
+    delBtn.disabled = true;
+    showProfileError("");
+    try {
+      await authClient.deleteAccount();
+      clearTeamWorkspace();
+      drawAccountButton();
+      populateProfileForm();
+      $("profileSavedNote").textContent = "Your account was deleted.";
+      render();
+    } catch {
+      showProfileError("Account deletion could not be confirmed. Try again.");
+    } finally {
+      deleteArmed = false;
+      delBtn.disabled = false;
+      delBtn.textContent = "Delete account";
+    }
   };
   delBtn.onblur = () => {
     deleteArmed = false;
@@ -2272,7 +2286,7 @@ function drawDevpostEditorState() {
   const badge = $("devpostConnBadge");
   if (badge) {
     if (snap.devpostHandle) {
-      badge.textContent = "Connected · @" + snap.devpostHandle;
+      badge.textContent = "Linked · @" + snap.devpostHandle;
       badge.className = "tag high";
     } else {
       badge.textContent = "Not connected";
@@ -2285,7 +2299,7 @@ function drawDevpostEditorState() {
     derived.replaceChildren();
     for (const label of authApi.deriveAchievements(snap)) {
       const cls =
-        label === "Devpost Connected"
+        label === "Devpost profile linked"
           ? "achievement-pill devpost"
           : "achievement-pill";
       add(derived, "span", label, cls);
@@ -2299,7 +2313,7 @@ function drawDevpostEditorState() {
     add(
       list,
       "p",
-      "No Devpost projects added yet. Connect your handle above or click + Add project to showcase what you've built and won.",
+      "Use Add project to share a project and any awards you received.",
       "auth-sub",
     );
     return;
@@ -2393,7 +2407,7 @@ function openPublicProfile(person, matchInfo = null) {
         wrap,
         "span",
         a,
-        a === "Devpost Connected" ? "achievement-pill devpost" : "achievement-pill",
+        a === "Devpost profile linked" ? "achievement-pill devpost" : "achievement-pill",
       );
     }
   }
@@ -2426,7 +2440,7 @@ function openPublicProfile(person, matchInfo = null) {
   const ghHandle = authApi.normalizeHandle(person.github || person.githubHandle || "");
   if (ghLangs.length || ghRepos.length) {
     const ghSec = add(body, "section", "", "pub-section");
-    add(ghSec, "h3", "GitHub · Verified languages & top repos");
+    add(ghSec, "h3", "GitHub · Imported languages and repositories");
     renderGithubShowcaseInto(ghSec, {
       languages: ghLangs,
       repos: ghRepos,
@@ -2536,7 +2550,7 @@ function populateTeamProfileSection() {
 
   $("teamProfileStatus").textContent = session
     ? existing?.confirmed
-      ? "Confirmed · visible to signed-in hackers"
+      ? "Saved to your account"
       : "Ready to confirm"
     : "Sign in to publish for team matching";
   $("authPrefillNote").textContent = session
@@ -2555,7 +2569,7 @@ function populateTeamProfileSection() {
   if ($("prefStageLockNote")) {
     $("prefStageLockNote").hidden = !stageLocked;
     $("prefStageLockNote").textContent = stageLocked
-      ? "Locked once set to enforce high school safety."
+      ? "This choice sets your matching group and stays fixed after saving."
       : "";
   }
 
@@ -2639,10 +2653,10 @@ async function saveTeamProfileFromPage() {
     if ($("prefStageLockNote")) {
       $("prefStageLockNote").hidden = !locked;
       $("prefStageLockNote").textContent = locked
-        ? "Locked once set to enforce high school safety."
+        ? "This choice sets your matching group and stays fixed after saving."
         : "";
     }
-    $("teamProfileStatus").textContent = "Confirmed · visible to signed-in hackers";
+    $("teamProfileStatus").textContent = "Saved to your account";
     return true;
   } catch (err) {
     showProfileError(err?.message || "Could not save your profile to Supabase. Please try again.");
@@ -2667,10 +2681,11 @@ function openAuthDialog({ mode = "signup", event = null } = {}) {
 
 function afterAuthSuccess() {
   if ($("authDialog").open) $("authDialog").close();
+  clearTeamWorkspace();
   drawAccountButton();
-  refreshRemoteSupabaseData();
   render();
   navigate("profileTab");
+  refreshRemoteSupabaseData({ directory: false });
 }
 
 if (authApi) {
@@ -2681,41 +2696,8 @@ if (authApi) {
   $("authTabSignup").onclick = () => setAuthTab("signup");
   $("authTabSignin").onclick = () => setAuthTab("signin");
   for (const btn of document.querySelectorAll(".oauth-btn[data-provider]")) {
-    btn.onclick = () => openProviderStep(btn.dataset.provider);
+    btn.onclick = () => location.assign(authClient.buildOAuthUrl(btn.dataset.provider));
   }
-  $("authProviderBack").onclick = () => {
-    $("authProviderForm").hidden = true;
-    activeProvider = "";
-    setAuthMessage();
-  };
-  $("authProviderForm").onsubmit = async (ev) => {
-    ev.preventDefault();
-    setAuthMessage();
-    try {
-      const result = await authClient.signInProvider(activeProvider, {
-        email: $("authProviderEmail").value,
-        name: $("authProviderName").value,
-        handle: $("authProviderHandle").value,
-      });
-      if (result.redirectUrl) {
-        location.assign(result.redirectUrl);
-        return;
-      }
-      if (result.sent) {
-        if (result.devpostHandle && $("tpDevpost")) {
-          $("tpDevpost").value = "https://devpost.com/" + result.devpostHandle;
-        }
-        setAuthMessage(
-          "",
-          "Supabase sign-in link sent to " + result.email + ". Open it to sign in and connect Devpost.",
-        );
-        return;
-      }
-      afterAuthSuccess(result);
-    } catch (err) {
-      setAuthMessage(err.message || "Could not sign in.");
-    }
-  };
   $("authEmailForm").onsubmit = async (ev) => {
     ev.preventDefault();
     setAuthMessage();
@@ -2784,61 +2766,7 @@ if (authApi) {
     };
   }
 
-  // Devpost sync and manual project editor
-  $("devpostSyncBtn").onclick = async () => {
-    const statusEl = $("devpostSyncStatus");
-    const handle = authApi.normalizeHandle($("tpDevpost").value);
-    if (!handle) {
-      statusEl.textContent = "Enter your Devpost username or profile URL first (e.g. your-handle).";
-      statusEl.hidden = false;
-      $("tpDevpost").focus();
-      return;
-    }
-    $("tpDevpost").value = "https://devpost.com/" + handle;
-    statusEl.textContent = "Checking Devpost profile @" + handle + "…";
-    statusEl.hidden = false;
-    try {
-      const res = await json("/devpost-profile?handle=" + encodeURIComponent(handle));
-      if (res.ok && res.projects?.length) {
-        editingProjects = authApi.sanitizeProjects([
-          ...res.projects,
-          ...editingProjects,
-        ]);
-        if (res.wonHackathons?.length) {
-          const merged = authApi.parseList([
-            ...authApi.parseList($("tpWonHackathons").value),
-            ...res.wonHackathons,
-          ]);
-          $("tpWonHackathons").value = merged.join(", ");
-          $("tpWinsCount").value = String(
-            Math.max(Number($("tpWinsCount").value) || 0, res.winsCount || merged.length),
-          );
-        }
-        if (res.achievements?.length) {
-          $("tpAchievements").value = authApi
-            .parseList([...authApi.parseList($("tpAchievements").value), ...res.achievements], 10, 60)
-            .join(", ");
-        }
-        if (res.skills?.length) {
-          $("tpSkills").value = authApi
-            .parseSkills([...authApi.parseSkills($("tpSkills").value), ...res.skills])
-            .join(", ");
-        }
-        statusEl.textContent =
-          "Imported " + res.projects.length + " Devpost projects for @" + handle + ". Click Save profile to publish.";
-      } else {
-        statusEl.textContent =
-          res.message ||
-          "Devpost @" + handle + " is linked! Add your projects & wins below to showcase them on your public profile.";
-      }
-    } catch {
-      statusEl.textContent =
-        "Devpost @" + handle + " is linked! Add your projects & wins below to showcase them on your public profile.";
-    }
-    drawDevpostEditorState();
-    drawAccuracyCard();
-  };
-
+  // Manual project editor
   $("toggleAddProjectBtn").onclick = () => {
     $("addProjectForm").hidden = !$("addProjectForm").hidden;
     if (!$("addProjectForm").hidden) $("newProjTitle").focus();
@@ -2907,7 +2835,12 @@ if (authApi) {
 
 // Smart teammate matching, open teams, alerts, check-ins, and safety controller.
 const teamsApi = window.HaktwoTeams;
-const teamsStore = teamsApi ? teamsApi.createStore() : null;
+const teamsStore = teamsApi ? teamsApi.createStore({ memoryOnly: true }) : null;
+try {
+  if (teamsApi) localStorage.removeItem(teamsApi.STATE_KEY);
+} catch {
+  // Browsers can deny access to local storage.
+}
 let teamsEventId = "";
 let teamsSubtab = "find";
 let noteOpenFor = "";
@@ -2928,7 +2861,7 @@ function viewerProfile() {
     yearOfEducation: savedProf.yearOfEducation || kit.kitYear || "",
     city: savedProf.city || prefs.city || "",
     country: savedProf.country || prefs.country || "",
-    stage: savedProf.stage || prefs.stage || "",
+    stage: session ? savedProf.stage || "" : prefs.stage || "",
     level: savedProf.level || prefs.level || "",
     interests: savedProf.interests || prefs.interests || "",
     roles: savedProf.roles || [],
@@ -2945,21 +2878,59 @@ function viewerProfile() {
 }
 
 let remoteDirectoryHackers = [];
+let workspaceProfiles = [];
+let workspaceVersion = 0;
+let teamsLoading = false;
+let teamsLoadFailed = false;
+let teamsRefreshTimer = 0;
 
-async function refreshRemoteSupabaseData() {
-  if (!authEnabled() || !currentSession()) return;
+function clearTeamWorkspace() {
+  workspaceVersion++;
+  remoteDirectoryHackers = [];
+  workspaceProfiles = [];
+  teamsLoading = false;
+  teamsLoadFailed = false;
+  teamsStore?.clear();
+  noteOpenFor = "";
+  reportTarget = null;
+  if ($("reportDialog")?.open) $("reportDialog").close();
+  if ($("publicProfileDialog")?.open) $("publicProfileDialog").close();
+  drawTeamsContent();
+}
+
+async function refreshRemoteSupabaseData({ directory = tab === "teamsTab" } = {}) {
+  const userId = currentSession()?.user.id;
+  if (!userId) return;
+  const eventId = teamsEventId;
+  const sequence = ++workspaceVersion;
+  const current = () => sequence === workspaceVersion && currentSession()?.user.id === userId;
+  if (directory) {
+    teamsLoading = true;
+    teamsLoadFailed = false;
+    drawTeamsContent();
+  }
   try {
     const [remoteProf, dir, workspace] = await Promise.all([
       authClient.loadRemoteProfile(),
-      authClient.fetchRemoteDirectory(),
-      authClient.loadRemoteWorkspace(),
+      directory ? authClient.fetchRemoteDirectory(eventId) : [],
+      directory ? authClient.loadRemoteWorkspace(eventId) : null,
     ]);
-    remoteDirectoryHackers = Array.isArray(dir) ? dir : [];
+    if (!current()) return;
+    if (workspace) {
+      const ids = workspace.teams.flatMap((team) => team.members.map((member) => member.id));
+      for (const request of workspace.requests) ids.push(request.fromId, request.toId);
+      const profiles = await authClient.loadTeammateProfiles(ids.filter((id) => id !== userId));
+      if (!current()) return;
+      workspaceProfiles = profiles;
+      const activeProfiles = new Map(workspaceProfiles.map((profile) => [profile.id, profile]));
+      remoteDirectoryHackers = dir.map((profile) => activeProfiles.has(profile.id)
+        ? { ...profile, ...activeProfiles.get(profile.id) } : profile);
+    }
 
     // Replace teamsStore with authoritative Supabase state
     if (workspace && teamsStore) {
       const me = viewerProfile();
-      const byUid = new Map(remoteDirectoryHackers.map((h) => [h.id, h]));
+      const byUid = new Map([...remoteDirectoryHackers, ...workspaceProfiles].map((h) => [h.id, h]));
       byUid.set(me.id, remoteProf ? { id: me.id, ...remoteProf } : me);
 
       const hydratedTeams = workspace.teams.map((t) => ({
@@ -2974,6 +2945,7 @@ async function refreshRemoteSupabaseData() {
             yearOfEducation: p.yearOfEducation || "",
             stage: p.stage || "",
             status: m.status || "applied",
+            contactConsent: m.contactConsent,
             roles: m.roles?.length ? m.roles : p.roles || [],
             skills: p.skills || [],
             winsCount: Number(p.winsCount) || 0,
@@ -2996,17 +2968,24 @@ async function refreshRemoteSupabaseData() {
         verifiedAccepted: workspace.verifiedAccepted || {},
         teams: hydratedTeams,
         requests: hydratedReqs,
-        alerts: workspace.alerts || [],
         blocks: workspace.blocks || [],
       });
     }
 
+    teamsLoading = false;
     drawAccountButton();
-    if (tab === "profileTab") populateProfileForm();
+    if (tab === "profileTab" && !directory && !$("profilePage").contains(document.activeElement))
+      populateProfileForm();
     if (tab === "teamsTab") drawTeamsContent();
   } catch (err) {
-    if (tab === "teamsTab") {
-      showTeamsError(err?.message || "Could not refresh latest team data from Supabase.");
+    if (!current()) return;
+    if (directory) {
+      clearTeamWorkspace();
+      teamsLoadFailed = true;
+      if (tab === "teamsTab") {
+        drawTeamsContent();
+        showTeamsError(err?.message || "Could not refresh team data. Reopen Teams to retry.");
+      }
     }
   }
 }
@@ -3024,27 +3003,39 @@ function openTeamsForEvent(eventId) {
   navigate("teamsTab");
 }
 
+const TEAM_TABS = { find: "teamsSubFind", open: "teamsSubOpen", requests: "teamsSubRequests" };
+
 function setTeamsSubtab(which) {
   teamsSubtab = which;
-  $("teamsSubFind").setAttribute("aria-selected", String(which === "find"));
-  $("teamsSubOpen").setAttribute("aria-selected", String(which === "open"));
-  $("teamsSubRequests").setAttribute("aria-selected", String(which === "requests"));
+  for (const [name, id] of Object.entries(TEAM_TABS)) {
+    const button = $(id);
+    button.setAttribute("aria-selected", String(which === name));
+    button.tabIndex = which === name ? 0 : -1;
+  }
   $("teamsFindSection").hidden = which !== "find";
   $("teamsOpenSection").hidden = which !== "open";
   $("teamsRequestsSection").hidden = which !== "requests";
   drawTeamsContent();
 }
 
+function selectTeamsEvent(eventId) {
+  clearTeamWorkspace();
+  teamsEventId = eventId;
+  $("teamsEventSelect").value = eventId;
+  if (currentSession()) refreshRemoteSupabaseData();
+  else drawTeamsContent();
+}
+
 function drawTeamsEventSelect() {
   const select = $("teamsEventSelect");
   if (!select) return;
   const current = teamsEventId;
-  select.replaceChildren(new Option("Open to any event (all hackathons)", ""));
+  select.replaceChildren(new Option("Open to choosing an event together", ""));
   const upcoming = items.filter((e) => !isPast(e));
   const prioritized = [
     ...upcoming.filter((e) => saved.has(e.id)),
     ...upcoming.filter((e) => !saved.has(e.id)),
-  ].slice(0, 80);
+  ];
   for (const e of prioritized) {
     const label =
       (saved.has(e.id) ? "★ " : "") +
@@ -3066,15 +3057,17 @@ async function handleSetEventStatus(eventId, nextStatus) {
     openAuthDialog({ mode: "signup", event: byId.get(eventId) || null });
     return false;
   }
+  const accountId = viewerId();
   showTeamsError("");
   try {
     await authClient.syncEventStatus(eventId, nextStatus);
+    if (viewerId() !== accountId) return false;
     teamsStore.setEventStatus(eventId, nextStatus, viewerId());
     if (nextStatus === "applied" || nextStatus === "accepted") {
       marks[eventId] = "applied";
       store(markKey, marks);
     }
-    if (nextStatus === "not_going") {
+    if (nextStatus === "not_going" && tab === "teamsTab") {
       await refreshRemoteSupabaseData();
     }
     drawTeamsContent();
@@ -3082,24 +3075,6 @@ async function handleSetEventStatus(eventId, nextStatus) {
   } catch (err) {
     showTeamsError(err?.message || "Could not update your status on Supabase.");
     return false;
-  }
-}
-
-async function handleToggleAlert(eventId) {
-  if (!eventId || !teamsStore) return;
-  if (!currentSession()) {
-    openAuthDialog({ mode: "signup", event: byId.get(eventId) || null });
-    return;
-  }
-  showTeamsError("");
-  const state = teamsStore.load();
-  const next = !state.alerts.includes(eventId);
-  try {
-    await authClient.syncAlert(eventId, next);
-    teamsStore.setAlert(eventId, next);
-    drawTeamsContent();
-  } catch (err) {
-    showTeamsError(err?.message || "Could not update your alert setting.");
   }
 }
 
@@ -3171,7 +3146,7 @@ function drawTeamsStatusBar(state) {
     "Your status for " + (ev ? ev.title : "this hackathon");
   $("teamsStatusHint").textContent =
     currentStatus === "accepted"
-      ? "Matched with other accepted hackers first · teams turn Confirmed when everyone is accepted."
+      ? "We’ll show people who report acceptance first."
       : currentStatus === "applied"
         ? "You can form or join a Planned team right away."
         : currentStatus === "not_going"
@@ -3190,13 +3165,6 @@ function drawTeamsStatusBar(state) {
     };
   }
 
-  const alertBtn = $("teamsAlertBtn");
-  if (alertBtn) {
-    const alertOn = (state.alerts || []).includes(teamsEventId);
-    alertBtn.textContent = alertOn ? "Alert on ✓" : "Alert me when someone joins";
-    alertBtn.classList.toggle("alert-on", alertOn);
-    alertBtn.onclick = () => handleToggleAlert(teamsEventId);
-  }
   const shareBtn = $("teamsShareBtn");
   if (shareBtn) {
     shareBtn.onclick = () => copyTeamsShareLink(shareBtn, teamsEventId);
@@ -3215,7 +3183,7 @@ function drawTeamsAccuracyNudge() {
     add(
       left,
       "small",
-      "Required for high school safety: pick High school, University, or Neither in your Profile before matching.",
+      "Pick High school, University, or Neither in your profile before matching. People choose their own stage.",
     );
     const btn = add(box, "button", "Set student stage →", "cta");
     btn.type = "button";
@@ -3223,7 +3191,7 @@ function drawTeamsAccuracyNudge() {
     return;
   }
   const stats = authApi.profileCompleteness(me);
-  if (stats.filled >= 6) {
+  if (!currentSession() || stats.filled >= 6) {
     box.hidden = true;
     return;
   }
@@ -3232,12 +3200,12 @@ function drawTeamsAccuracyNudge() {
   add(
     left,
     "strong",
-    "Sharpen your matches (" + stats.filled + "/" + stats.total + " signals filled)",
+    "Help teammates find you",
   );
   add(
     left,
     "small",
-    "Add " + stats.missing.slice(0, 3).join(", ") + " in your Profile for smarter sorting by campus proximity, tech stack, and wins.",
+    "Add " + stats.missing.slice(0, 2).map((field) => field.toLowerCase()).join(" and ") + " to your profile.",
   );
   const btn = add(box, "button", "Complete profile →", "filter");
   btn.type = "button";
@@ -3305,7 +3273,7 @@ function drawTeamsFindSection(state) {
       (ranked.length === 1 ? " person looking" : " people looking") +
       " · " +
       evTitle
-    : "No one else looking yet · " + evTitle;
+    : "No matching teammates · " + evTitle;
 
   container.replaceChildren();
   if (!session) {
@@ -3333,7 +3301,7 @@ function drawTeamsFindSection(state) {
     add(
       empty,
       "p",
-      "To enforce high school safety, choose High school, University, or Neither in your Profile before viewing or matching with teammates.",
+      "Choose High school, University, or Neither in your profile. High school profiles match within their group. Education stage is self-reported.",
       "auth-sub",
     );
     const acts = add(empty, "div", "", "card-actions");
@@ -3343,33 +3311,38 @@ function drawTeamsFindSection(state) {
     return;
   }
 
+  if (teamsLoading && !candidates.length) {
+    $("teamsResultCount").textContent = "Loading teammates…";
+    return;
+  }
+  if (teamsLoadFailed) {
+    $("teamsResultCount").textContent = "Team search unavailable";
+    const retry = add(container, "button", "Retry search", "filter");
+    retry.type = "button";
+    retry.onclick = () => refreshRemoteSupabaseData();
+    return;
+  }
   if (!ranked.length) {
     const empty = add(container, "div", "", "team-card empty-team-card");
-    add(
-      empty,
-      "strong",
-      teamsEventId
-        ? "No one else is looking for " + evTitle + " yet"
-        : "No other hackers match these filters yet",
-    );
+    const hasFilters = ["teamsSearch", "teamsRoleFilter", "teamsProxFilter", "teamsGoalFilter"]
+      .some((id) => $(id).value.trim());
+    add(empty, "strong", hasFilters ? "No teammates match these filters" : "No teammates listed yet");
+    if (hasFilters) {
+      const clearFilters = add(empty, "button", "Clear teammate filters", "filter");
+      clearFilters.type = "button";
+      clearFilters.onclick = () => {
+        for (const id of ["teamsSearch", "teamsRoleFilter", "teamsProxFilter", "teamsGoalFilter"])
+          $(id).value = "";
+        drawTeamsFindSection(state);
+      };
+    }
     add(
       empty,
       "p",
-      "Most hackathons start quiet. Get alerted the moment someone joins, share this link in your hackathon's Discord, or turn on Open to any event.",
+      "Share this link in the event’s community or browse people who are open to picking a hackathon together.",
       "auth-sub",
     );
     const acts = add(empty, "div", "", "card-actions");
-    if (teamsEventId) {
-      const alertOn = (state.alerts || []).includes(teamsEventId);
-      const alertBtn = add(
-        acts,
-        "button",
-        alertOn ? "Alert on ✓" : "Alert me when someone joins",
-        alertOn ? "filter" : "cta",
-      );
-      alertBtn.type = "button";
-      alertBtn.onclick = () => handleToggleAlert(teamsEventId);
-    }
     const shareBtn = add(acts, "button", "Copy share link", "filter");
     shareBtn.type = "button";
     shareBtn.onclick = () => copyTeamsShareLink(shareBtn, teamsEventId);
@@ -3377,9 +3350,7 @@ function drawTeamsFindSection(state) {
       const anyBtn = add(acts, "button", "Browse Open to any event", "filter");
       anyBtn.type = "button";
       anyBtn.onclick = () => {
-        teamsEventId = "";
-        $("teamsEventSelect").value = "";
-        drawTeamsContent();
+        selectTeamsEvent("");
       };
     }
     if (!me.openToAnyEvent) {
@@ -3474,8 +3445,8 @@ function drawTeamsFindSection(state) {
       unlocked && c.contactValue
         ? "Contact unlocked · " + c.contactType + ": " + c.contactValue
         : unlocked
-          ? "On your team · no contact handle saved yet"
-          : "Contact hidden until you share a team",
+          ? "On your team · no shared contact yet"
+          : "Contact hidden until teammates share it",
       "contact-pill" + (unlocked ? " unlocked" : ""),
     );
     contactEl.setAttribute("data-contact-unlocked", String(unlocked));
@@ -3620,7 +3591,7 @@ function renderTeamCard(parent, t, { isMine, state, directoryById, me }) {
   add(
     statusBadges,
     "span",
-    isMine ? (allAccepted ? "Confirmed" : "Planned") : "Open spots",
+    isMine ? (allAccepted ? "All report acceptance" : "Planned") : "Open spots",
     isMine && !allAccepted ? "tag" : "tag high",
   );
   if (t.goal) {
@@ -3685,7 +3656,7 @@ function renderTeamCard(parent, t, { isMine, state, directoryById, me }) {
         [m.program, m.yearOfEducation].filter(Boolean).join(" · "),
       ].filter(Boolean);
       if (subParts.length) add(left, "div", subParts.join(" — "), "team-member-sub");
-      if (isMine && m.id !== me.id) {
+      if (isMine && m.id !== me.id && teamsApi.canViewContact(me.id, m.id, { teams: [t] })) {
         const contactInfo = directoryById.get(m.id) || m;
         if (contactInfo.contactValue) {
           add(
@@ -3741,7 +3712,7 @@ function renderTeamCard(parent, t, { isMine, state, directoryById, me }) {
       add(rPills, "span", "+ Needs " + (teamsApi.ROLE_LABELS[r] || r), "tag gap-pill-missing");
     }
 
-    if (spots > 0 && gapMatches.length) {
+    if (isMine && spots > 0 && gapMatches.length) {
       const sugWrap = add(radar, "div", "", "gap-suggestions");
       add(sugWrap, "small", "Top matches to fill open spots:");
       for (const gm of gapMatches) {
@@ -3783,6 +3754,21 @@ function renderTeamCard(parent, t, { isMine, state, directoryById, me }) {
   // Actions
   const actions = add(card, "div", "", "card-actions");
   if (isMine) {
+    if (t.members.find((member) => member.id === me.id)?.contactConsent === false) {
+      const consent = add(actions, "button", "Share contact with this team", "filter");
+      consent.type = "button";
+      consent.onclick = async () => {
+        consent.disabled = true;
+        showTeamsError("");
+        try {
+          await authClient.syncConfirmTeamContactSharing(t.id);
+          await refreshRemoteSupabaseData();
+        } catch (err) {
+          consent.disabled = false;
+          showTeamsError(err.message || "Could not share your contact with this team.");
+        }
+      };
+    }
     const shareBtn = add(actions, "button", "Copy share link", "filter");
     shareBtn.type = "button";
     shareBtn.onclick = () => copyTeamsShareLink(shareBtn, t.eventId);
@@ -3815,7 +3801,7 @@ function renderTeamCard(parent, t, { isMine, state, directoryById, me }) {
         openAuthDialog({ mode: "signup" });
         return;
       }
-      const recipientId = t.createdBy || t.members[0]?.id;
+      const recipientId = t.members.find((member) => member.id === t.createdBy)?.id || t.members[0]?.id;
       if (!recipientId) return;
       showTeamsError("");
       try {
@@ -3838,7 +3824,7 @@ function drawTeamsOpenSection(state) {
   const openWrap = $("openTeamsList");
   if (!myWrap || !openWrap || !teamsApi) return;
   const me = viewerProfile();
-  const directoryById = new Map(allDirectoryHackers().map((h) => [h.id, h]));
+  const directoryById = new Map([...allDirectoryHackers(), ...workspaceProfiles].map((h) => [h.id, h]));
   directoryById.set(me.id, me);
 
   // Populate needed-roles pills inside Create team form if empty
@@ -3883,6 +3869,7 @@ function drawTeamsOpenSection(state) {
     (t) =>
       (!teamsEventId || t.eventId === teamsEventId) &&
       !(t.members || []).some((m) => m.id === me.id) &&
+      (t.members || []).length > 0 &&
       (t.members || []).length < (t.maxSize || 4),
   );
   openWrap.replaceChildren();
@@ -3904,13 +3891,11 @@ function drawTeamsOpenSection(state) {
 
 function drawTeamsRequestsSection(state) {
   const rWrap = $("requestsList");
-  const aWrap = $("alertsSummaryWrap");
-  const aList = $("alertsList");
   const bWrap = $("blockedWrap");
   const bList = $("blockedList");
   if (!rWrap) return;
   const me = viewerProfile();
-  const directoryById = new Map(allDirectoryHackers().map((h) => [h.id, h]));
+  const directoryById = new Map([...allDirectoryHackers(), ...workspaceProfiles].map((h) => [h.id, h]));
 
   const badge = $("requestsBadge");
   const incomingPendingCount = state.requests.filter(
@@ -4005,20 +3990,6 @@ function drawTeamsRequestsSection(state) {
     }
   }
 
-  if (aWrap && aList) {
-    const activeAlerts = state.alerts || [];
-    aWrap.hidden = !activeAlerts.length;
-    aList.replaceChildren();
-    for (const evId of activeAlerts) {
-      const ev = byId.get(evId);
-      const row = add(aList, "div", "", "friend-row");
-      add(row, "strong", ev ? ev.title : evId);
-      const rmBtn = add(row, "button", "Turn off", "link");
-      rmBtn.type = "button";
-      rmBtn.onclick = () => handleToggleAlert(evId);
-    }
-  }
-
   bWrap.hidden = !state.blocks.length;
   bList.replaceChildren();
   for (const id of state.blocks) {
@@ -4059,13 +4030,24 @@ function drawTeamsPage() {
 }
 
 if (teamsApi) {
-  $("teamsEventSelect").onchange = () => {
-    teamsEventId = $("teamsEventSelect").value;
-    drawTeamsContent();
-  };
-  $("teamsSubFind").onclick = () => setTeamsSubtab("find");
-  $("teamsSubOpen").onclick = () => setTeamsSubtab("open");
-  $("teamsSubRequests").onclick = () => setTeamsSubtab("requests");
+  $("teamsEventSelect").onchange = () => selectTeamsEvent($("teamsEventSelect").value);
+  const tabNames = Object.keys(TEAM_TABS);
+  for (const [index, name] of tabNames.entries()) {
+    const button = $(TEAM_TABS[name]);
+    button.onclick = () => setTeamsSubtab(name);
+    button.onkeydown = (event) => {
+      const next = {
+        ArrowLeft: (index - 1 + tabNames.length) % tabNames.length,
+        ArrowRight: (index + 1) % tabNames.length,
+        Home: 0,
+        End: tabNames.length - 1,
+      }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      setTeamsSubtab(tabNames[next]);
+      $(TEAM_TABS[tabNames[next]]).focus();
+    };
+  }
   for (const id of [
     "teamsSort",
     "teamsRoleFilter",
@@ -4106,13 +4088,8 @@ if (teamsApi) {
       creator: me,
     };
     try {
-      const state = teamsStore.load();
-      await authClient.syncCreateTeam({
-        ...payload,
-        goal: me.goal,
-        roles: me.roles,
-        status: state.statuses[payload.eventId] || "applied",
-      });
+      const team = await authClient.syncCreateTeam({ ...payload, goal: me.goal });
+      if (!team) throw new Error("Could not confirm your new team.");
       $("newTeamName").value = "";
       $("newTeamPitch").value = "";
       $("createTeamForm").hidden = true;
@@ -4123,6 +4100,7 @@ if (teamsApi) {
   };
   if ($("reportDialog")) {
     $("reportCancelBtn").onclick = () => $("reportDialog").close();
+    $("reportDialog").onclose = () => { reportTarget = null; };
     $("reportDialog").onclick = (ev) => {
       if (ev.target === $("reportDialog")) $("reportDialog").close();
     };
@@ -4130,15 +4108,17 @@ if (teamsApi) {
       ev.preventDefault();
       if (!reportTarget) return;
       $("reportError").hidden = true;
+      const targetId = reportTarget.id;
+      const block = $("reportAlsoBlock").checked;
       try {
         await authClient.syncReport({
-          targetId: reportTarget.id,
+          targetId,
           reason: $("reportReason").value,
           details: $("reportDetails").value,
         });
-        if ($("reportAlsoBlock").checked) {
-          await authClient.syncBlock(reportTarget.id, true);
-          teamsStore.blockUser(reportTarget.id);
+        if (block) {
+          await authClient.syncBlock(targetId, true);
+          teamsStore.blockUser(targetId);
         }
         $("reportDialog").close();
         if ($("publicProfileDialog").open) $("publicProfileDialog").close();
@@ -4214,7 +4194,7 @@ const PZ_STEPS = [
     id: "accounts",
     short: "Accounts",
     title: "Link & sync your profiles",
-    desc: "Connect GitHub, Devpost (wins & projects), or LinkedIn to enrich your public profile.",
+    desc: "Link profiles and share past projects.",
     done: (s) => Boolean(s.github || s.devpostHandle || s.linkedin),
   },
   {
@@ -4466,7 +4446,7 @@ function renderPersonalizeStep() {
       stageWrap,
       "small",
       pzStageLocked
-        ? "Where are you in school? (Locked once set for high school safety)"
+        ? "Where are you in school? Your matching group is locked."
         : "Where are you in school? (Required before matching; locked once set)",
     );
     const stageGrid = add(stageWrap, "div", "", "pz-role-grid three-col");
@@ -4754,23 +4734,13 @@ function renderPersonalizeStep() {
     const dpRow = add(dpCard, "div", "", "pz-connect-row");
     const dpIn = add(dpRow, "input");
     dpIn.placeholder = "https://devpost.com/your-handle";
+    dpIn.setAttribute("aria-label", "Devpost profile URL");
     dpIn.value = $("tpDevpost").value;
     dpIn.oninput = () => {
       $("tpDevpost").value = dpIn.value.trim();
       persistAllProfileData();
       updatePersonalizeTimeline();
     };
-    const syncBtn = add(dpRow, "button", "Sync", "filter");
-    syncBtn.type = "button";
-    syncBtn.onclick = async () => {
-      $("tpDevpost").value = dpIn.value.trim();
-      await $("devpostSyncBtn").onclick();
-      persistAllProfileData();
-      renderPersonalizeStep();
-    };
-    if (!$("devpostSyncStatus").hidden && $("devpostSyncStatus").textContent) {
-      add(dpCard, "small", $("devpostSyncStatus").textContent);
-    }
     if (editingProjects.length) {
       const pTags = add(dpCard, "div", "", "tags");
       for (const p of editingProjects.slice(0, 4)) {
@@ -5072,6 +5042,17 @@ Promise.all([
     });
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("storage", (ev) => {
+      if (ev.key === null || ev.key === "haktwo.session.v1") {
+        const accountId = (value) => {
+          try { return JSON.parse(value)?.user?.id; } catch { return undefined; }
+        };
+        if (ev.key === null || accountId(ev.oldValue) !== accountId(ev.newValue)) {
+          clearTeamWorkspace();
+          drawAccountButton();
+          if (tab === "profileTab") populateProfileForm();
+          refreshRemoteSupabaseData();
+        }
+      }
       if (ev.key === null || ev.key.startsWith("haktwo.")) {
         readStorage();
         render();

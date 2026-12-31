@@ -496,12 +496,18 @@ def all_day(value):
     ]
 
 
+def has_attendance_dates(event):
+    return event.get("dateKind") != "submission"
+
+
 def ical(selected):
     if not selected:
         raise ValueError("Select an event first")
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     entries = []
     for e in selected:
+        if not has_attendance_dates(e):
+            continue
         where = ", ".join(s for s in (e["venue"], e["city"], e["region"]) if s)
         entries.append(
             [
@@ -514,6 +520,8 @@ def ical(selected):
                 "URL:" + e["url"],
             ]
         )
+    if not entries:
+        raise ValueError("No known attendance dates to export")
     return calendar(entries)
 
 

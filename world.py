@@ -28,17 +28,20 @@ from events import (
     CUTOFF_FIELDS,
     FIELDS,
     ROOT,
+    bounds,
     calendar_stem,
     clean,
     day,
     facts,
+    has_attendance_dates,
     public_url,
     validate,
 )
 
 DIRECTORY = ROOT / "catalog"
 # The only modules refresh may import. Earlier names win when two list an event.
-ADAPTERS = ("mlh", "globalfeed", "devpost")
+ADAPTERS = ("mlh", "globalfeed")
+PROVIDERS = (*ADAPTERS, "devpost")
 INSIGHT_CHOICES = {
     "level": ("beginner", "intermediate", "advanced"),
     "travel": ("covered", "partial", "none"),
@@ -65,7 +68,12 @@ def _now(now):
 
 
 def _ended(event, now):
-    return datetime.fromisoformat(event["endUTC"]) <= now
+    end = (
+        event["endUTC"]
+        if has_attendance_dates(event)
+        else bounds(event["end"], "")[1]
+    )
+    return datetime.fromisoformat(end) <= now
 
 
 def _row(raw):
@@ -83,6 +91,10 @@ def _row(raw):
     public_url(meta["source"])
     if meta["applyUrl"]:
         public_url(meta["applyUrl"])
+    if meta["provider"] == "Devpost":
+        # Legacy snapshots stored submission_period_dates as start/end.
+        # Retain the range for discovery and identity matching.
+        meta["dateKind"] = "submission"
     return {**event, **meta}
 
 
@@ -248,7 +260,7 @@ def _snapshot(directory, name):
 
 def _provider_rows(directory):
     found = []
-    for name in ADAPTERS:
+    for name in PROVIDERS:
         try:
             rows = _snapshot(directory, name)[0]
         except (OSError, ValueError):
@@ -462,12 +474,14 @@ def _merge(local_events, reviewed, rows, registry, links, now):
     merged, claimed, inherited = [], set(taken), set()
     for group in groups:
         members, canonical, kind = group["members"], group["id"], group["kind"]
-        first = members[0]
+        first = next((m for m in members if has_attendance_dates(m)), members[0])
         event = dict(first, id=canonical)
         if kind == "provider":
             if event["provider"] == "MLH":
                 event["eligibility"] = _strip_mlh_tags(event["eligibility"])
-            for other in members[1:]:
+            for other in members:
+                if other is first:
+                    continue
                 other_elig = (
                     _strip_mlh_tags(other["eligibility"])
                     if other["provider"] == "MLH"
@@ -697,7 +711,7 @@ def health(directory=DIRECTORY, now=None):
     """Summarize each provider without fetching anything."""
     now = _now(now)
     sources = {}
-    for name in (*ADAPTERS, "organizer"):
+    for name in (*PROVIDERS, "organizer"):
         info = {
             "status": "missing",
             "count": 0,
@@ -707,6 +721,7 @@ def health(directory=DIRECTORY, now=None):
             "checked": None,
             "lastAttempt": None,
             "error": "",
+            "refreshEnabled": name in ADAPTERS,
         }
         attempted = ""
         try:

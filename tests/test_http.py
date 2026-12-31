@@ -65,6 +65,16 @@ class HttpTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
+        submission = _provider_row(
+            "devpost-cloud9",
+            city="Online",
+            provider="Devpost",
+            source="https://devpost.com/hackathons",
+        )
+        submission.update(start="2026-11-17", end="2027-01-12", mode="Online")
+        (self.catalog_dir / "devpost.json").write_text(
+            json.dumps([submission]), encoding="utf-8",
+        )
 
         self.server = server = HTTPServer(("127.0.0.1", 0), Handler)
         self.addCleanup(server.server_close)
@@ -158,27 +168,18 @@ class HttpTests(unittest.TestCase):
             called.append("globalfeed")
             return [_provider_row("globalfeed-tokyo", city="Tokyo")]
 
-        def fake_devpost():
-            called.append("devpost")
-            return [
-                _provider_row(
-                    "devpost-999",
-                    city="Toronto",
-                    provider="Devpost",
-                    source="https://devpost.com/hackathons",
-                )
-            ]
-
-        fetchers = {"mlh": fake_mlh, "globalfeed": fake_global, "devpost": fake_devpost}
+        fetchers = {"mlh": fake_mlh, "globalfeed": fake_global}
         cat = Path(self.folder.name) / "refresh_cat"
         now = datetime(2026, 12, 28, 12, tzinfo=UTC)
         report = refresh_catalog(directory=cat, now=now, fetchers=fetchers)
         self.assertTrue(report["ok"])
-        self.assertEqual(called, ["mlh", "globalfeed", "devpost"])
-        self.assertEqual(set(report["sources"]), {"mlh", "globalfeed", "devpost"})
+        self.assertEqual(called, ["mlh", "globalfeed"])
+        self.assertEqual(set(report["sources"]), {"mlh", "globalfeed"})
         self.assertTrue((cat / "mlh.json").exists())
         self.assertTrue((cat / "globalfeed.json").exists())
-        self.assertTrue((cat / "devpost.json").exists())
+        self.assertFalse((cat / "devpost.json").exists())
+        with self.assertRaisesRegex(ValueError, "Unknown provider"):
+            refresh_catalog(["devpost"], directory=cat, now=now)
 
         local_db = catalog()
         try:
@@ -346,6 +347,35 @@ class HttpTests(unittest.TestCase):
             status, body, _ = self.request(path)
             self.assertEqual(status, 200)
             self.assertEqual(json.loads(body)["keep"], kept)
+
+    def test_submission_window_cannot_reserve_attendance(self):
+        status, body, _ = self.request("/events")
+        self.assertEqual(status, 200)
+        event = next(e for e in json.loads(body) if e["id"] == "devpost-cloud9")
+        self.assertEqual(event["dateKind"], "submission")
+        self.assertEqual(event["cutoffs"], [])
+
+        ids = "id=devpost-cloud9&id=hackcanada27"
+        status, body, _ = self.request(f"/plan?{ids}&pin=devpost-cloud9")
+        self.assertEqual(status, 200)
+        plan = json.loads(body)
+        self.assertEqual(plan["keep"], ["hackcanada27"])
+        self.assertEqual(plan["unscheduled"], ["devpost-cloud9"])
+        self.assertEqual(plan["excluded"], {})
+
+        status, body, _ = self.request(f"/saved.ics?{ids}")
+        self.assertEqual(status, 200)
+        self.assertEqual(body.count(b"BEGIN:VEVENT"), 1)
+        self.assertIn(b"SUMMARY:Hack Canada", body)
+        self.assertEqual(self.request("/saved.ics?id=devpost-cloud9")[0], 400)
+
+    def test_devpost_profile_route_returns_manual_link(self):
+        status, body, _ = self.request("/devpost-profile?handle=synthetic")
+        self.assertEqual(status, 200)
+        profile = json.loads(body)
+        self.assertTrue(profile["disabled"])
+        self.assertFalse(profile["ok"])
+        self.assertEqual(profile["profileUrl"], "https://devpost.com/synthetic")
 
     def test_unknown_or_unbounded_event_rejected(self):
         many = "&".join(f"id=e{i}" for i in range(105))
