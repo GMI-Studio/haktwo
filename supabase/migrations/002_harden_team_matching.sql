@@ -252,15 +252,20 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  empty_team boolean;
 begin
+  select not exists (select 1 from public.team_members tm where tm.team_id = old.team_id)
+  into empty_team;
+
   update public.requests
   set status = 'cancelled'
   where team_id = old.team_id and status = 'pending'
-    and old.user_id in (from_id, to_id);
+    and (empty_team or old.user_id in (from_id, to_id));
 
-  delete from public.teams t
-  where t.id = old.team_id
-    and not exists (select 1 from public.team_members tm where tm.team_id = t.id);
+  if empty_team then
+    delete from public.teams where id = old.team_id;
+  end if;
   return old;
 end;
 $$;
