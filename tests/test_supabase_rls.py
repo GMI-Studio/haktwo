@@ -121,7 +121,7 @@ class SupabaseLiveRlsTests(unittest.TestCase):
         c = self._make_user("stranger_c")
         hs = self._make_user("school_hs")
         unstaged = self._make_user("unstaged_u")
-        event_id = "hackcanada27"
+        event_id = f"fixture-{uuid.uuid4()}"
 
         # 1. Publish profiles + private contacts for A, B, C (university) and HS (school)
         for u, stage, contact in (
@@ -172,23 +172,11 @@ class SupabaseLiveRlsTests(unittest.TestCase):
             prefer="return=minimal",
         )
         self.assertIn(st, (200, 201, 204), f"HS past_hackathons failed: {st} {err}")
-        st, hs_team_rows = self._as(
-            hs,
-            "POST",
-            "/rest/v1/teams",
-            {"name": "HS Team", "event_id": event_id, "max_size": 4, "created_by": hs["id"]},
-            prefer="return=representation",
-        )
-        self.assertIn(st, (200, 201), f"HS team create failed: {st} {hs_team_rows}")
-        hs_team_id = hs_team_rows[0]["id"]
-        st, _ = self._as(
-            hs,
-            "POST",
-            "/rest/v1/team_members",
-            {"team_id": hs_team_id, "user_id": hs["id"], "roles": ["frontend"], "status": "applied"},
-            prefer="return=minimal",
-        )
-        self.assertIn(st, (200, 201, 204))
+        st, hs_team_id = self._as(hs, "POST", "/rest/v1/rpc/create_team", {
+            "p_name": "HS Team", "p_event_id": event_id, "p_max_size": 4, "p_goal": "",
+            "p_pitch": "", "p_needed_roles": [],
+        })
+        self.assertEqual(st, 200, f"HS team create failed: {st} {hs_team_id}")
 
         # 2. Unstaged user CANNOT see anyone else's profile, going, teams, or contacts
         _, u_profs = self._as(unstaged, "GET", "/rest/v1/profiles?select=id")
@@ -279,7 +267,22 @@ class SupabaseLiveRlsTests(unittest.TestCase):
         self.assertEqual({r["user_id"] for r in a_contacts}, {a["id"], b["id"]})
         self.assertEqual({r["user_id"] for r in b_contacts}, {a["id"], b["id"]})
 
-        # 5. Stranger C tries EVERY contact-stealing trick from item #1 -> ALL MUST FAIL!
+        # C can see the team, but the private invitation never becomes a pitch.
+        st_pitch, team_rows = self._as(c, "GET", f"/rest/v1/teams?id=eq.{ab_team_id}&select=pitch")
+        self.assertEqual((st_pitch, team_rows), (200, [{"pitch": ""}]))
+        _, private_requests = self._as(c, "GET", f"/rest/v1/requests?id=eq.{req_id}&select=id")
+        self.assertEqual(private_requests, [])
+
+        # An outstanding direct invite cannot reattach B after B withdraws.
+        st_pending, pending_rows = self._as(
+            b, "POST", "/rest/v1/requests",
+            {"from_id": b["id"], "to_id": c["id"], "event_id": event_id, "status": "pending"},
+            prefer="return=representation",
+        )
+        self.assertIn(st_pending, (200, 201))
+        pending_id = pending_rows[0]["id"]
+
+        # Stranger C has no permission to read contacts or write membership.
         # Trick 5a: Direct read of contacts
         _, c_contacts = self._as(c, "GET", "/rest/v1/contacts?select=user_id")
         self.assertEqual([r["user_id"] for r in c_contacts], [c["id"]])
@@ -318,15 +321,11 @@ class SupabaseLiveRlsTests(unittest.TestCase):
         self.assertEqual(st_join_ab, 403)
 
         # Trick 5e: Create own team and try to add A or HS without asking
-        st_ct, c_team_rows = self._as(
-            c,
-            "POST",
-            "/rest/v1/teams",
-            {"name": "C Trap Team", "event_id": event_id, "max_size": 4, "created_by": c["id"]},
-            prefer="return=representation",
-        )
-        self.assertIn(st_ct, (200, 201))
-        c_team_id = c_team_rows[0]["id"]
+        st_ct, c_team_id = self._as(c, "POST", "/rest/v1/rpc/create_team", {
+            "p_name": "C Fixture Team", "p_event_id": event_id, "p_max_size": 4, "p_goal": "",
+            "p_pitch": "", "p_needed_roles": [],
+        })
+        self.assertEqual(st_ct, 200)
         for victim in (a, hs):
             st_force, _ = self._as(
                 c,
@@ -358,11 +357,50 @@ class SupabaseLiveRlsTests(unittest.TestCase):
         self.assertEqual([r["user_id"] for r in a_contacts_post], [a["id"]])
         self.assertEqual([r["user_id"] for r in b_contacts_post], [b["id"]])
 
-        # 7. Clearing A's contact deletes the row cleanly
+        st_status, cancelled = self._as(c, "GET", f"/rest/v1/requests?id=eq.{pending_id}&select=status")
+        self.assertEqual((st_status, cancelled), (200, [{"status": "cancelled"}]))
+        st_accept, _ = self._as(
+            c, "POST", "/rest/v1/rpc/accept_team_request", {"p_request_id": pending_id},
+        )
+        self.assertEqual(st_accept, 400)
+
+        st_candidates, candidates = self._as(c, "POST", "/rest/v1/rpc/team_candidates", {
+            "p_event_id": event_id, "p_offset": 0, "p_limit": 10,
+        })
+        self.assertEqual(st_candidates, 200)
+        self.assertEqual([r["profile"]["id"] for r in candidates], [a["id"]])
+
+        # The last member can leave even when an accepted invitation references the team.
+        st_leave, _ = self._as(a, "POST", "/rest/v1/rpc/leave_team", {"p_team_id": ab_team_id})
+        self.assertIn(st_leave, (200, 204))
+        _, deleted_team = self._as(a, "GET", f"/rest/v1/teams?id=eq.{ab_team_id}&select=id")
+        self.assertEqual(deleted_team, [])
+        _, history = self._as(a, "GET", f"/rest/v1/requests?id=eq.{req_id}&select=team_id,status")
+        self.assertEqual(history, [{"team_id": None, "status": "accepted"}])
+
+        # Clearing A's contact deletes the row cleanly.
         st_del_c, _ = self._as(a, "DELETE", f"/rest/v1/contacts?user_id=eq.{a['id']}")
         self.assertIn(st_del_c, (200, 204))
         _, a_contacts_empty = self._as(a, "GET", "/rest/v1/contacts?select=user_id")
         self.assertEqual(a_contacts_empty, [])
+
+        # Deleting a founder's account preserves the remaining members' team.
+        st_joining, joining = self._as(
+            a, "POST", "/rest/v1/requests",
+            {"from_id": a["id"], "to_id": c["id"], "event_id": event_id, "team_id": c_team_id},
+            prefer="return=representation",
+        )
+        self.assertIn(st_joining, (200, 201))
+        st_join, joined_team = self._as(
+            c, "POST", "/rest/v1/rpc/accept_team_request", {"p_request_id": joining[0]["id"]},
+        )
+        self.assertEqual((st_join, joined_team), (200, c_team_id))
+        st_delete, _ = self._as(c, "POST", "/rest/v1/rpc/delete_my_account", {})
+        self.assertIn(st_delete, (200, 204))
+        _, remaining_team = self._as(a, "GET", f"/rest/v1/teams?id=eq.{c_team_id}&select=created_by")
+        self.assertEqual(remaining_team, [{"created_by": None}])
+        _, remaining_roster = self._as(a, "GET", f"/rest/v1/team_members?team_id=eq.{c_team_id}&select=user_id")
+        self.assertEqual(remaining_roster, [{"user_id": a["id"]}])
 
 
 if __name__ == "__main__":

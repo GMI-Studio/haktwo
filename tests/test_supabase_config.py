@@ -49,29 +49,29 @@ class SupabaseBackendTests(unittest.TestCase):
         self.assertEqual(cfg["providers"], [])
         self.assertIn("connect-src 'self';", csp)
 
-    def test_migration_sql_enforces_hardened_rls_and_drops_non_spec_tables(self):
-        sql = supabase_setup.MIGRATION_FILE.read_text(encoding="utf-8")
+    def test_migration_sql_preserves_legacy_data_and_hardens_team_matching(self):
+        sql = supabase_setup.migration_sql()
+        self.assertTrue(sql.startswith("begin;"))
+        self.assertTrue(sql.endswith("commit;\n"))
+        self.assertNotIn("drop table", sql.casefold())
+        for table in ("application_submissions", "hosted_applications", "friends"):
+            self.assertIn(f"create table if not exists public.{table}", sql)
         for needle in (
-            "drop table if exists public.application_submissions cascade",
-            "drop table if exists public.hosted_applications cascade",
-            "create table if not exists public.profiles",
-            "create table if not exists public.contacts",
-            "create table if not exists public.teams",
-            "create or replace function public.stages_compatible(",
-            "create or replace function public.share_active_team(",
-            "create or replace function public.prevent_stage_change()",
-            "create or replace function public.protect_going_verified()",
-            "create or replace function public.handle_going_status_change()",
-            "create or replace function public.accept_team_request(",
-            "create or replace function public.delete_my_account()",
-            "create policy \"requests_cancel_sender\"",
-            "create policy \"requests_decline_recipient\"",
-            "create trigger on_auth_user_created",
+            "function haktwo_private.stages_compatible(",
+            "function haktwo_private.share_active_team(",
+            "function haktwo_private.handle_going_status_change()",
+            "function public.accept_team_request(",
+            "function public.create_team(",
+            "function public.leave_team(",
+            "function public.team_candidates(",
+            "drop policy if exists \"requests_update_participants\"",
+            "grant update (status) on table public.requests to authenticated",
         ):
             self.assertIn(needle, sql)
-        self.assertNotIn("create table if not exists public.hosted_applications", sql)
-        self.assertNotIn("create table if not exists public.application_submissions", sql)
-        self.assertNotIn("create policy \"requests_update_participants\"", sql)
+        self.assertLess(
+            sql.index("create table if not exists public.requests"),
+            sql.index("function public.accept_team_request("),
+        )
 
     def test_supabase_setup_requires_email_confirmation(self):
         src = (ROOT / "ops" / "supabase_setup.py").read_text(encoding="utf-8")

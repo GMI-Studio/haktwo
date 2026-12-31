@@ -2,7 +2,7 @@
 
 Reads the Supabase Personal Access Token from a secret file (never printed or
 committed), creates (or reuses) a `haktwo` project in the user's organization,
-applies `supabase/migrations/001_haktwo_schema.sql`, configures Auth redirect
+applies the SQL migrations in order, configures Auth redirect
 URLs, and writes `.env.local` with `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
 """
 
@@ -22,8 +22,13 @@ from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent.parent
 API = "https://api.supabase.com/v1"
-MIGRATION_FILE = ROOT / "supabase" / "migrations" / "001_haktwo_schema.sql"
+MIGRATION_DIRECTORY = ROOT / "supabase" / "migrations"
 ENV_LOCAL = ROOT / ".env.local"
+
+
+def migration_sql() -> str:
+    migrations = sorted(MIGRATION_DIRECTORY.glob("*.sql"))
+    return "begin;\n" + "\n".join(p.read_text(encoding="utf-8") for p in migrations) + "\ncommit;\n"
 
 
 def _api(token: str, method: str, path: str, body: dict | None = None):
@@ -148,7 +153,7 @@ def provision(
     supabase_url = f"https://{ref}.supabase.co"
 
     # Apply SQL schema + RLS migration
-    sql = MIGRATION_FILE.read_text(encoding="utf-8")
+    sql = migration_sql()
     print("Applying Haktwo SQL schema and RLS policies…", flush=True)
     _api_retry(token, "POST", f"/projects/{ref}/database/query", {"query": sql})
 
