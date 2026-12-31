@@ -133,7 +133,7 @@ class DevpostParserTests(unittest.TestCase):
         self.assertEqual(by_id["devpost-40002"]["country"], "US")
         self.assertEqual(by_id["devpost-40002"]["region"], "CA")
 
-    def test_profile_handle_and_html_parser(self):
+    def test_profile_handle_is_returned_without_importing(self):
         self.assertEqual(
             devpost.normalize_devpost_handle("https://devpost.com/priya-nair?tab=projects"),
             "priya-nair",
@@ -141,38 +141,13 @@ class DevpostParserTests(unittest.TestCase):
         self.assertEqual(devpost.normalize_devpost_handle("@octocat"), "octocat")
         self.assertEqual(devpost.normalize_devpost_handle("../etc/passwd"), "")
 
-        sample_html = """
-        <html><body>
-          <span class="cp-tag">Python</span>
-          <span class="cp-tag">React</span>
-          <div class="achievement-title">Hackathon Finalist</div>
-          <div class="software-entry">
-            <a href="/software/pulse-ledger">
-              <h5>PulseLedger</h5>
-              <p class="tagline">AI financial copilot</p>
-              <span class="challenge-name">Hack the North</span>
-              <span class="winner-label">Best FinTech Hack</span>
-            </a>
-          </div>
-          <div class="software-entry">
-            <a href="https://devpost.com/software/campus-map">
-              <h5>CampusMap</h5>
-              <p class="tagline">Indoor routing</p>
-            </a>
-          </div>
-        </body></html>
-        """
-        parsed = devpost.parse_profile_html(sample_html, "priya-nair")
-        self.assertTrue(parsed["ok"])
-        self.assertEqual(parsed["handle"], "priya-nair")
-        self.assertEqual(len(parsed["projects"]), 2)
-        self.assertEqual(parsed["projects"][0]["title"], "PulseLedger")
-        self.assertEqual(parsed["projects"][0]["prize"], "Best FinTech Hack")
-        self.assertEqual(parsed["winsCount"], 1)
-        self.assertEqual(parsed["wonHackathons"], ["Hack the North"])
-        self.assertIn("1x Hackathon Winner", parsed["achievements"])
-        self.assertIn("Hackathon Finalist", parsed["achievements"])
-        self.assertEqual(parsed["skills"], ["Python", "React"])
+        profile = devpost.fetch_profile("@octocat")
+        self.assertEqual(profile["profileUrl"], "https://devpost.com/octocat")
+        self.assertTrue(profile["disabled"])
+        self.assertFalse(profile["ok"])
+        self.assertNotIn("projects", profile)
+        with self.assertRaises(ValueError):
+            devpost.fetch_profile("../etc/passwd")
 
 
 if __name__ == "__main__":

@@ -6,6 +6,8 @@ Nothing here reads a clock: the caller passes an aware ``now``.
 
 from datetime import UTC, datetime, timedelta
 
+from events import has_attendance_dates
+
 # Lower is better. A verified opening and an unverified one rank the same.
 RANK = {"open": 0, "before": 0, "check": 1, "upcoming": 2, "unknown": 3, "closed": 4}
 
@@ -15,6 +17,9 @@ def schedule(events, pin="", hours=0):
         raise ValueError("Invalid travel buffer")
     if pin and not any(e["id"] == pin for e in events):
         raise ValueError("Unknown priority")
+    unscheduled = [e["id"] for e in events if not has_attendance_dates(e)]
+    if pin in unscheduled:
+        pin = ""
     gap = timedelta(hours=hours)
     spans = {
         e["id"]: (
@@ -22,6 +27,7 @@ def schedule(events, pin="", hours=0):
             datetime.fromisoformat(e["endUTC"]),
         )
         for e in events
+        if has_attendance_dates(e)
     }
 
     def collides(a, b, buffer):
@@ -49,7 +55,7 @@ def schedule(events, pin="", hours=0):
                 for k in picks
                 if collides(k, key, gap)
             ]
-    return {"keep": picks, "excluded": excluded}
+    return {"keep": picks, "excluded": excluded, "unscheduled": unscheduled}
 
 
 def _utc(now):

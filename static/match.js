@@ -142,7 +142,7 @@
 
   function ended(e) {
     const now = Date.parse(e.application?.asOf) || Date.now();
-    const exact = Date.parse(e.endUTC);
+    const exact = e.dateKind === "submission" ? NaN : Date.parse(e.endUTC);
     if (!Number.isNaN(exact)) return exact <= now;
     // Without a zone, wait until the last date is over everywhere.
     return isDay(e.end) && Date.parse(e.end + "T00:00Z") + 1.5 * DAY <= now;
@@ -161,7 +161,9 @@
     const state = applicationState(e);
     if (over) {
       tier = 3;
-      warnings.push("Event has ended");
+      warnings.push(
+        e.dateKind === "submission" ? "Submission window has ended" : "Event has ended",
+      );
     } else if (state === "closed") {
       tier = 2;
       warnings.push("Applications closed");
@@ -169,7 +171,9 @@
 
     const { availableFrom: from, availableUntil: until } = p;
     if (from || until) {
-      if (!isDay(e.start) || !isDay(e.end) || e.start > e.end) {
+      if (e.dateKind === "submission") {
+        caveats.push("Attendance dates unconfirmed");
+      } else if (!isDay(e.start) || !isDay(e.end) || e.start > e.end) {
         caveats.push("Event dates not confirmed");
       } else if ((from && e.end < from) || (until && e.start > until)) {
         tier = Math.max(tier, 1);
@@ -293,7 +297,12 @@
 
     const door = entry(e, insight, p);
     if (door?.[0] === "no") add(-1, door[1], true);
-    let doubt = door?.[0] === "ask" ? door[1] : "";
+    let doubt =
+      door?.[0] === "ask"
+        ? door[1]
+        : e.dateKind === "submission"
+          ? "Attendance dates unconfirmed"
+          : "";
 
     if (judged.tier === 1) add(-1, judged.reasons[0], true);
     else if (judged.reasons.includes("Fits your dates"))

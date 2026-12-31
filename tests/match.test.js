@@ -196,6 +196,25 @@ test("ties are deterministic and bad input is survivable", () => {
 
 const fit = (e, p) =>
   JSON.parse(JSON.stringify(M.fit(event(e), prefs(p))));
+test("submission windows never establish attendance availability", () => {
+  const listed = {
+    dateKind: "submission",
+    start: "2027-01-01",
+    end: "2027-02-01",
+    mode: "Online",
+    topic: "Robotics",
+  };
+  const wanted = {
+    interests: "Robotics",
+    availableFrom: "2027-02-06",
+    availableUntil: "2027-02-07",
+  };
+  assert.deepEqual(reasons(listed, wanted), [
+    "Topic: Robotics",
+    "Attendance dates unconfirmed",
+  ]);
+  assert.equal(fit(listed, wanted).roi, "medium");
+});
 const nothing = { roi: "", reasons: [] };
 const beginner = {
   level: "beginner",
