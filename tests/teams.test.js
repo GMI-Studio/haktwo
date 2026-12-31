@@ -117,7 +117,7 @@ test("university proximity recognizes Waterloo <-> Wilfrid Laurier as nearby cam
   assert.ok(pUofT.score > pMit.score);
 });
 
-test("smart matching prioritizes complementary roles, shared tech, nearby campus, and shared hackathon wins", () => {
+test("smart matching prioritizes complementary roles, shared tech, nearby campus, and event participation", () => {
   const me = {
     id: "me",
     school: "University of Waterloo",
@@ -183,7 +183,9 @@ test("smart matching prioritizes complementary roles, shared tech, nearby campus
   assert.equal(ranked[0].candidate.id, "priya");
   assert.ok(ranked[0].score > ranked[1].score + 30);
   assert.ok(ranked[0].reasons.some((r) => /Wilfrid Laurier/i.test(r)));
-  assert.ok(ranked[0].reasons.some((r) => /Hack the North/i.test(r)));
+  const classmate = { ...strongMatch, id: "classmate", school: "Waterloo", winsCount: 0 };
+  const local = Teams.rankCandidates(me, [strongMatch, classmate], { eventId: "ev1", proximity: "school" });
+  assert.deepEqual(local.map((item) => item.candidate.id), ["classmate"]);
 });
 
 test("high school safety rule requires a stage and strictly separates high school from university/other", () => {
@@ -291,4 +293,17 @@ test("Skill-Gap Matcher identifies missing roles, enforces stage isolation, and 
   assert.equal(matches[0].candidate.id, "hkr_marcus");
   assert.ok(matches[0].fillsRoles.includes("backend"));
   assert.ok(matches[0].fillsRoles.includes("ai"));
+});
+
+test("team workspace stays out of browser storage and legacy contacts require consent", () => {
+  const workspace = Teams.createStore({ memoryOnly: true, storage: {
+    getItem() { throw new Error("Unexpected browser storage read"); },
+    setItem() { throw new Error("Unexpected browser storage write"); },
+  } });
+  const { statuses, requests, alerts, blocks, verifiedAccepted } = workspace.load();
+  const teams = [{ members: [{ id: "a", contactConsent: true }, { id: "b", contactConsent: false }] }];
+  workspace.save({ statuses, requests, alerts, blocks, verifiedAccepted, teams });
+  assert.equal(Teams.canViewContact("a", "b", workspace.load()), false);
+  workspace.clear();
+  assert.deepEqual(workspace.load().teams, []);
 });

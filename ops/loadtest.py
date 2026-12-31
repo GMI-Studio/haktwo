@@ -121,7 +121,10 @@ def build_plan(host, port, seed):
     ]
     skipped = []
     if cutoff_ids:
-        routes.append(("/cutoffs.ics?" + "&".join(f"id={i}" for i in cutoff_ids), 5))
+        # Match the saved shortlist above and keep the query within server limits
+        # even when the worldwide catalog has hundreds of upcoming cutoffs.
+        shortlist = random.Random(seed).sample(sorted(cutoff_ids), min(3, len(cutoff_ids)))
+        routes.append(("/cutoffs.ics?" + "&".join(f"id={i}" for i in shortlist), 5))
     else:
         skipped.append("/cutoffs.ics (no upcoming cutoffs in this catalog)")
     random.Random(seed).shuffle(routes)

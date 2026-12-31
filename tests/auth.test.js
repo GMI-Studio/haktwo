@@ -241,12 +241,12 @@ test("Devpost portfolio sanitizes projects, derives achievement badges, and sync
   assert.deepEqual(clean.wonHackathons, ["Hack the North"]);
 
   const badges = Auth.deriveAchievements(clean);
-  assert.ok(badges.includes("Devpost Connected"));
+  assert.ok(badges.includes("Devpost profile linked"));
   assert.ok(badges.includes("Hackathon Winner"));
   assert.ok(badges.includes("Best Design Award"));
 });
 
-test("GitHub live sync data sanitizes languages/repos and adds GitHub Verified badge", () => {
+test("GitHub live sync data sanitizes languages/repos and adds GitHub stats imported badge", () => {
   const clean = Auth.sanitizeProfile({
     name: "Marcus",
     github: "https://github.com/marcustan",
@@ -275,7 +275,7 @@ test("GitHub live sync data sanitizes languages/repos and adds GitHub Verified b
   assert.equal(clean.githubLanguages.length, 2);
   assert.equal(clean.githubRepos.length, 2);
   assert.equal(clean.githubRepos[1].url, "");
-  assert.ok(Auth.deriveAchievements(clean).includes("GitHub Verified"));
+  assert.ok(Auth.deriveAchievements(clean).includes("GitHub stats imported"));
 });
 
 test("disabled mode blocks unverified sign-in when Supabase is not configured", async () => {
@@ -301,6 +301,7 @@ test("supabase mode syncs profile, deletes cleared contact, uses accept RPC, sur
   const teamUuid = "33333333-3333-4333-8333-333333333333";
   const reqUuid = "44444444-4444-4444-8444-444444444444";
   let failNext = false;
+  let failDelete = true;
 
   const client = Auth.createClient({
     config: {
@@ -330,12 +331,12 @@ test("supabase mode syncs profile, deletes cleared contact, uses accept RPC, sur
           }),
         };
       }
-      if (url.endsWith("/rest/v1/teams") && opts.method === "POST") {
-        return {
-          ok: true,
-          status: 201,
-          text: async () => JSON.stringify([{ id: teamUuid }]),
-        };
+      if (url.endsWith("/rest/v1/rpc/create_team")) {
+        return new Response(JSON.stringify(teamUuid));
+      }
+      if (url.endsWith("/rest/v1/rpc/delete_my_account") && failDelete) {
+        failDelete = false;
+        return new Response(JSON.stringify({ message: "Temporarily unavailable" }), { status: 503 });
       }
       if (url.endsWith("/rest/v1/rpc/accept_team_request")) {
         return {
@@ -344,24 +345,20 @@ test("supabase mode syncs profile, deletes cleared contact, uses accept RPC, sur
           text: async () => JSON.stringify(teamUuid),
         };
       }
-      if (url.includes("/rest/v1/profiles?confirmed=eq.true")) {
-        return {
-          ok: true,
-          status: 200,
-          text: async () =>
-            JSON.stringify([
-              { id: uid, name: "Self" },
-              {
-                id: otherUid,
-                name: "Priya",
-                school: "Wilfrid Laurier University",
-                stage: "university",
-                roles: ["design"],
-                skills: ["Figma"],
-                confirmed: true,
-              },
-            ]),
-        };
+      if (url.endsWith("/rest/v1/rpc/team_candidates")) {
+        const { p_event_id, p_offset, p_limit } = JSON.parse(opts.body);
+        assert.equal(p_event_id, "hackcanada27");
+        assert.equal(p_limit, 100);
+        if (p_offset === 0) return new Response(JSON.stringify(Array.from({ length: 100 }, (_, i) =>
+          ({ profile: { id: "fixture-" + i }, event_status: "interested" }))));
+        assert.equal(p_offset, 100);
+        return new Response(JSON.stringify([{
+          profile: { id: otherUid, name: "Priya", school: "Wilfrid Laurier University", stage: "university", roles: ["design"] },
+          event_status: "applied",
+        }]));
+      }
+      if (url.includes("/rest/v1/profiles?id=in.")) {
+        return new Response(JSON.stringify([{ id: otherUid, name: "Priya", stage: "university" }]));
       }
       if (url.includes("/rest/v1/contacts") && (!opts.method || opts.method === "GET")) {
         return {
@@ -420,19 +417,28 @@ test("supabase mode syncs profile, deletes cleared contact, uses accept RPC, sur
   await client.syncAlert("hackcanada27", true);
   await client.syncReport({ targetId: otherUid, reason: "Spam", details: "Test" });
 
-  const dir = await client.fetchRemoteDirectory();
-  assert.equal(dir.length, 1);
-  assert.equal(dir[0].id, otherUid);
-  assert.equal(dir[0].contactValue, "priya#42");
+  const dir = await client.fetchRemoteDirectory("hackcanada27");
+  assert.equal(dir.length, 101);
+  assert.equal(dir.at(-1).id, otherUid);
+  assert.equal(dir.at(-1).eventStatuses.hackcanada27, "applied");
+  assert.equal(dir.at(-1).contactValue, "");
+  const teammates = await client.loadTeammateProfiles([otherUid]);
+  assert.equal(teammates[0].contactValue, "priya#42");
 
+  await client.syncLeaveTeam(teamUuid);
+  await client.syncConfirmTeamContactSharing(teamUuid);
+  await assert.rejects(() => client.deleteAccount(), /temporarily unavailable/i);
+  assert.equal(client.getSession().user.id, uid);
   await client.deleteAccount();
+  assert.equal(client.getSession(), null);
 
   const urls = calls.map((c) => `${c.method} ${c.url.replace("https://proj.supabase.co", "")}`);
   assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/profiles")));
   assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/contacts")));
   assert.ok(urls.some((u) => u.startsWith("DELETE /rest/v1/contacts?user_id=eq.")));
-  assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/teams")));
-  assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/team_members")));
+  assert.ok(urls.includes("POST /rest/v1/rpc/create_team"));
+  assert.ok(urls.includes("POST /rest/v1/rpc/leave_team"));
+  assert.ok(urls.includes("POST /rest/v1/rpc/confirm_team_contact_sharing"));
   assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/going")));
   assert.ok(urls.some((u) => u === "POST /rest/v1/rpc/accept_team_request"));
   assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/alerts")));

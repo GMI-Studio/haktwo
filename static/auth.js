@@ -218,10 +218,10 @@
     };
     const ghHandle = normalizeHandle(profile.github || profile.githubHandle || "");
     if (ghHandle && (profile.githubRepos?.length || profile.githubLanguages?.length)) {
-      addBadge("GitHub Verified");
+      addBadge("GitHub stats imported");
     }
     const devpostHandle = normalizeHandle(profile.devpost || profile.devpostHandle || "");
-    if (devpostHandle) addBadge("Devpost Connected");
+    if (devpostHandle) addBadge("Devpost profile linked");
     const projects = Array.isArray(profile.projects) ? profile.projects : [];
     const projectWins = projects.filter((p) => p.winner || p.prize).length;
     const wins = Math.max(Number(profile.winsCount) || 0, projectWins);
@@ -350,17 +350,14 @@
       { id: "school", label: "University or city", ok: Boolean(cleanText(profile.school) || cleanText(profile.city)) },
       {
         id: "experience",
-        label: "Hackathon experience & wins",
+        label: "Hackathon experience",
         ok: Boolean(
           profile.hackathonYears ||
-            Number(profile.hackathonsAttended) > 0 ||
-            Number(profile.winsCount) > 0 ||
-            (Array.isArray(profile.wonHackathons) && profile.wonHackathons.length > 0),
+            Number(profile.hackathonsAttended) > 0,
         ),
       },
       { id: "goal", label: "Goal", ok: Boolean(profile.goal) },
       { id: "interests", label: "Interests & stage", ok: Boolean(cleanText(profile.interests) || profile.stage) },
-      { id: "contact", label: "Teammate contact", ok: Boolean(cleanText(profile.contactValue)) },
     ];
     const filled = checks.filter((c) => c.ok).length;
     const total = checks.length;
@@ -560,8 +557,21 @@
       });
     }
 
-    async function refreshSession() {
-      const session = getSession();
+    let pendingRefresh;
+    async function refreshSession(session = getSession()) {
+      if (!session?.refreshToken) return null;
+      if (pendingRefresh?.token === session?.refreshToken) return pendingRefresh.promise;
+      const promise = refreshSessionOnce(session);
+      const refresh = { token: session?.refreshToken, promise };
+      pendingRefresh = refresh;
+      try {
+        return await promise;
+      } finally {
+        if (pendingRefresh === refresh) pendingRefresh = undefined;
+      }
+    }
+
+    async function refreshSessionOnce(session) {
       if (mode !== "supabase" || !http || !session?.refreshToken) return null;
       const res = await http(supabaseUrl + "/auth/v1/token?grant_type=refresh_token", {
         method: "POST",
@@ -570,7 +580,7 @@
       });
       if (!res.ok) return null;
       const data = await res.json().catch(() => null);
-      if (!data?.access_token) return null;
+      if (!data?.access_token || getSession()?.refreshToken !== session.refreshToken) return null;
       const updated = {
         ...session,
         accessToken: data.access_token,
@@ -582,7 +592,7 @@
 
     async function rest(path, { method = "GET", body = null, prefer = "" } = {}) {
       if (mode !== "supabase" || !http) return null;
-      let session = getSession();
+      const session = getSession();
       const send = (token) => {
         const headers = supabaseHeaders(token);
         if (prefer) headers.Prefer = prefer;
@@ -594,7 +604,7 @@
       };
       let res = await send(session?.accessToken || "");
       if (res.status === 401 && session?.refreshToken) {
-        const refreshed = await refreshSession();
+        const refreshed = await refreshSession(session);
         if (refreshed?.accessToken) res = await send(refreshed.accessToken);
       }
       const text = await res.text();
@@ -671,49 +681,29 @@
       return true;
     }
 
-    async function syncCreateTeam({ name, eventId, maxSize = 4, goal = "", pitch = "", neededRoles = [], roles = [], status = "applied" }) {
-      const session = getSession();
-      if (mode !== "supabase" || !session?.accessToken) return null;
-      const uid = session.user.id;
-      const rows = await rest("teams", {
+    async function syncCreateTeam({ name, eventId, maxSize = 4, goal = "", pitch = "", neededRoles = [] }) {
+      if (mode !== "supabase" || !getSession()?.accessToken) return null;
+      return rest("rpc/create_team", {
         method: "POST",
-        prefer: "return=representation",
         body: {
-          name: cleanText(name, 60) || "Untitled team",
-          event_id: eventId || "open_any",
-          max_size: Math.max(2, Math.min(8, Number.parseInt(String(maxSize), 10) || 4)),
-          goal: sanitizeGoal(goal),
-          pitch: cleanText(pitch, 300),
-          needed_roles: sanitizeRoles(neededRoles),
-          created_by: uid,
+          p_name: cleanText(name, 60) || "Untitled team",
+          p_event_id: eventId || "open_any",
+          p_max_size: Math.max(2, Math.min(8, Number.parseInt(String(maxSize), 10) || 4)),
+          p_goal: sanitizeGoal(goal),
+          p_pitch: cleanText(pitch, 300),
+          p_needed_roles: sanitizeRoles(neededRoles),
         },
       });
-      const created = Array.isArray(rows) ? rows[0] : null;
-      if (!created?.id) return null;
-      await rest("team_members", {
-        method: "POST",
-        prefer: "return=minimal",
-        body: {
-          team_id: created.id,
-          user_id: uid,
-          roles: sanitizeRoles(roles),
-          status: ["interested", "applied", "accepted"].includes(status) ? status : "applied",
-        },
-      });
-      return created.id;
     }
 
     async function syncLeaveTeam(teamId) {
-      const session = getSession();
-      if (mode !== "supabase" || !session?.accessToken || !isUuid(teamId)) return false;
-      await rest(
-        "team_members?team_id=eq." +
-          encodeURIComponent(teamId) +
-          "&user_id=eq." +
-          encodeURIComponent(session.user.id),
-        { method: "DELETE", prefer: "return=minimal" },
-      );
-      return true;
+      if (mode !== "supabase" || !getSession()?.accessToken || !isUuid(teamId)) return false;
+      return rest("rpc/leave_team", { method: "POST", body: { p_team_id: teamId } });
+    }
+
+    async function syncConfirmTeamContactSharing(teamId) {
+      if (mode !== "supabase" || !getSession()?.accessToken || !isUuid(teamId)) return false;
+      return rest("rpc/confirm_team_contact_sharing", { method: "POST", body: { p_team_id: teamId } });
     }
 
     async function syncSendRequest({ toId, eventId, teamId = "", note = "" }) {
@@ -825,20 +815,40 @@
       return true;
     }
 
-    async function loadRemoteWorkspace() {
+    const PAGE_SIZE = 100;
+
+    async function fetchPages(getPage, expectedUser) {
+      const rows = [];
+      for (let offset = 0; ; offset += PAGE_SIZE) {
+        if (getSession()?.user.id !== expectedUser) return [];
+        const page = await getPage(offset);
+        if (!Array.isArray(page)) throw new Error("Could not read team data.");
+        rows.push(...page);
+        if (page.length < PAGE_SIZE) return rows;
+      }
+    }
+
+    function listPages(table, params, uid) {
+      return fetchPages((offset) => {
+        const query = new URLSearchParams({ ...params, limit: PAGE_SIZE, offset });
+        return rest(table + "?" + query);
+      }, uid);
+    }
+
+    async function loadRemoteWorkspace(eventId) {
       const session = getSession();
       if (mode !== "supabase" || !session?.accessToken) return null;
       const uid = session.user.id;
-      const encUid = encodeURIComponent(uid);
-      const [goingRows, teamRows, memberRows, reqRows, alertRows, blockRows] =
-        await Promise.all([
-          rest("going?user_id=eq." + encUid + "&limit=100"),
-          rest("teams?order=created_at.desc&limit=100"),
-          rest("team_members?limit=400"),
-          rest("requests?order=created_at.desc&limit=100"),
-          rest("alerts?user_id=eq." + encUid + "&limit=100"),
-          rest("blocks?blocker_id=eq." + encUid + "&limit=100"),
-        ]);
+      const select = "*,team_members(user_id,roles,status,contact_consent)";
+      const [goingRows, listedTeams, ownedMemberships, reqRows, blockRows] = await Promise.all([
+        listPages("going", { user_id: "eq." + uid, order: "event_id" }, uid),
+        listPages("teams", { event_id: "eq." + (eventId || "open_any"), select, order: "id" }, uid),
+        listPages("team_members", { user_id: "eq." + uid, select: "teams(" + select + ")", order: "team_id" }, uid),
+        listPages("requests", { order: "created_at.desc,id" }, uid),
+        listPages("blocks", { blocker_id: "eq." + uid, order: "blocked_id" }, uid),
+      ]);
+      const teamRows = [...new Map([...ownedMemberships.map((m) => m.teams).filter(Boolean), ...listedTeams]
+        .map((team) => [team.id, team])).values()];
 
       const statuses = {};
       const verifiedAccepted = {};
@@ -847,15 +857,6 @@
         if (g.verified_by_organizer) verifiedAccepted[g.event_id] = true;
       }
 
-      const membersByTeam = new Map();
-      for (const m of Array.isArray(memberRows) ? memberRows : []) {
-        if (!membersByTeam.has(m.team_id)) membersByTeam.set(m.team_id, []);
-        membersByTeam.get(m.team_id).push({
-          id: m.user_id,
-          roles: Array.isArray(m.roles) ? m.roles : [],
-          status: m.status || "applied",
-        });
-      }
       const teams = (Array.isArray(teamRows) ? teamRows : []).map((t) => ({
         id: t.id,
         name: t.name,
@@ -865,7 +866,12 @@
         pitch: t.pitch || "",
         neededRoles: Array.isArray(t.needed_roles) ? t.needed_roles : [],
         createdBy: t.created_by,
-        members: membersByTeam.get(t.id) || [],
+        members: (t.team_members || []).map((m) => ({
+          id: m.user_id,
+          roles: Array.isArray(m.roles) ? m.roles : [],
+          status: m.status || "applied",
+          contactConsent: m.contact_consent === true,
+        })),
         fromSupabase: true,
       }));
 
@@ -881,10 +887,9 @@
         fromSupabase: true,
       }));
 
-      const alerts = (Array.isArray(alertRows) ? alertRows : []).map((a) => a.event_id);
       const blocks = (Array.isArray(blockRows) ? blockRows : []).map((b) => b.blocked_id);
 
-      return { statuses, verifiedAccepted, teams, requests, alerts, blocks };
+      return { statuses, verifiedAccepted, teams, requests, blocks };
     }
 
     async function loadRemoteProfile() {
@@ -894,6 +899,7 @@
       const rows = await rest("profiles?id=eq." + uid + "&limit=1");
       if (!Array.isArray(rows) || !rows.length) return null;
       const contacts = await rest("contacts?user_id=eq." + uid + "&limit=1");
+      if (getSession()?.user.id !== session.user.id) return null;
       const contact = Array.isArray(contacts) && contacts.length ? contacts[0] : null;
       const hydrated = dbRowToProfile(rows[0], contact);
       const all = readJson(PROFILES_KEY, {});
@@ -902,29 +908,37 @@
       return all[session.user.id];
     }
 
-    async function fetchRemoteDirectory() {
+    async function fetchRemoteDirectory(eventId) {
       const session = getSession();
       if (mode !== "supabase" || !session?.accessToken) return [];
-      const rows = await rest("profiles?confirmed=eq.true&order=updated_at.desc&limit=50");
-      if (!Array.isArray(rows)) return [];
-      const contacts = await rest("contacts?limit=50");
-      const contactByUid = new Map(
-        (Array.isArray(contacts) ? contacts : []).map((c) => [c.user_id, c]),
-      );
-      const goingRows = await rest("going?limit=200");
-      const goingByUid = new Map();
-      for (const g of Array.isArray(goingRows) ? goingRows : []) {
-        if (!goingByUid.has(g.user_id)) goingByUid.set(g.user_id, {});
-        goingByUid.get(g.user_id)[g.event_id] = g.status;
+      const rows = await fetchPages((offset) => rest("rpc/team_candidates", {
+        method: "POST",
+        body: { p_event_id: eventId || null, p_offset: offset, p_limit: PAGE_SIZE },
+      }), session.user.id);
+      return rows.map(({ profile, event_status }) => ({
+        id: profile.id,
+        ...dbRowToProfile(profile),
+        eventStatuses: eventId && event_status ? { [eventId]: event_status } : {},
+        fromSupabase: true,
+      }));
+    }
+
+    async function loadTeammateProfiles(ids) {
+      const session = getSession();
+      if (mode !== "supabase" || !session?.accessToken) return [];
+      const unique = [...new Set(ids.filter(isUuid))];
+      const profiles = [];
+      for (let start = 0; start < unique.length; start += PAGE_SIZE) {
+        if (getSession()?.user.id !== session.user.id) return [];
+        const filter = "in.(" + unique.slice(start, start + PAGE_SIZE).join(",") + ")";
+        const [rows, contacts] = await Promise.all([
+          rest("profiles?id=" + filter),
+          rest("contacts?user_id=" + filter),
+        ]);
+        const byUid = new Map(contacts.map((contact) => [contact.user_id, contact]));
+        for (const row of rows) profiles.push({ id: row.id, ...dbRowToProfile(row, byUid.get(row.id)) });
       }
-      return rows
-        .filter((r) => r.id !== session.user.id)
-        .map((r) => ({
-          id: r.id,
-          ...dbRowToProfile(r, contactByUid.get(r.id) || null),
-          eventStatuses: goingByUid.get(r.id) || {},
-          fromSupabase: true,
-        }));
+      return profiles;
     }
 
     function supabaseHeaders(accessToken) {
@@ -1176,6 +1190,7 @@
 
     async function signOut() {
       const current = getSession();
+      setSession(null);
       if (mode === "supabase" && current?.accessToken && http) {
         try {
           await http(supabaseUrl + "/auth/v1/logout", {
@@ -1186,18 +1201,15 @@
           // Clear local session regardless.
         }
       }
-      setSession(null);
     }
 
     async function deleteAccount() {
       const current = getSession();
       if (!current?.user) return;
-      if (mode === "supabase" && current.accessToken && http) {
-        try {
-          await rest("rpc/delete_my_account", { method: "POST", body: {} });
-        } catch {
-          // Proceed with local cleanup.
-        }
+      if (mode === "supabase") {
+        if (!current.accessToken || !http) throw new Error("Sign in again to delete your account.");
+        await rest("rpc/delete_my_account", { method: "POST", body: {} });
+        if (getSession()?.user.id !== current.user.id) return;
       }
       const accounts = readJson(ACCOUNTS_KEY, {});
       if (current.user.email && accounts[current.user.email]) {
@@ -1237,9 +1249,11 @@
       loadRemoteProfile,
       fetchRemoteDirectory,
       loadRemoteWorkspace,
+      loadTeammateProfiles,
       syncEventStatus,
       syncCreateTeam,
       syncLeaveTeam,
+      syncConfirmTeamContactSharing,
       syncSendRequest,
       syncAcceptRequest,
       syncDeclineRequest,

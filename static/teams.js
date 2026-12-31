@@ -576,11 +576,9 @@
     const lv = levelMap[profile.level] || 0;
     const yr = yearsMap[profile.hackathonYears] || 0;
     const attended = Number(profile.hackathonsAttended) || 0;
-    const wins = Number(profile.winsCount) || 0;
-    if (!lv && !yr && !attended && !wins) return null;
+    if (!lv && !yr && !attended) return null;
     const attScore = attended >= 8 ? 3.2 : attended >= 4 ? 2.4 : attended >= 1 ? 1.5 : 0.6;
-    const winScore = wins >= 3 ? 3.4 : wins >= 1 ? 2.4 : 1.0;
-    const pieces = [lv, yr, attended ? attScore : 0, wins ? winScore : 0].filter(Boolean);
+    const pieces = [lv, yr, attended ? attScore : 0].filter(Boolean);
     return pieces.reduce((a, b) => a + b, 0) / pieces.length;
   }
 
@@ -666,45 +664,15 @@
     total += prox.score;
     if (prox.reason) reasons.push(prox.reason);
 
-    // 3. Hackathon Experience & Wins (up to 20 pts)
+    // 3. Similar experience (up to 10 points)
     const myExp = experienceIndex(me);
     const theirExp = experienceIndex(candidate);
     let expScore = 0;
     if (myExp !== null && theirExp !== null) {
       const diff = Math.abs(myExp - theirExp);
-      expScore += Math.max(2, Math.round(10 - diff * 3.5));
+      expScore = Math.max(0, Math.round(10 - diff * 3.5));
+      if (diff <= 0.8) reasons.push("Similar hackathon experience");
     }
-    const myWins = Number(me.winsCount) || 0;
-    const theirWins = Number(candidate.winsCount) || 0;
-    const myWon = new Set((me.wonHackathons || []).map(fold).filter(Boolean));
-    const sharedWins = (candidate.wonHackathons || []).filter((h) => myWon.has(fold(h)));
-
-    if (sharedWins.length) {
-      expScore += 10;
-      reasons.push("Both won at " + sharedWins[0]);
-    } else if (myWins > 0 && theirWins > 0) {
-      const winDiff = Math.abs(myWins - theirWins);
-      expScore += Math.max(4, 8 - winDiff);
-      reasons.push(
-        "Proven builders (" +
-          theirWins +
-          (theirWins === 1 ? " win" : " wins") +
-          (candidate.hackathonsAttended ? ", " + candidate.hackathonsAttended + " hacks" : "") +
-          ")",
-      );
-    } else if (
-      myExp !== null &&
-      theirExp !== null &&
-      Math.abs(myExp - theirExp) <= 0.8
-    ) {
-      expScore += 5;
-      if ((candidate.hackathonsAttended || 0) <= 1 && (me.hackathonsAttended || 0) <= 1) {
-        reasons.push("Both newer to hackathons");
-      } else if (candidate.hackathonsAttended) {
-        reasons.push("Similar experience (" + candidate.hackathonsAttended + " hackathons)");
-      }
-    }
-    expScore = Math.min(20, expScore);
     checkpoints.experience = expScore;
     total += expScore;
 
@@ -795,6 +763,7 @@
       const evaluated = scoreCandidate(me, c, options);
       if (!evaluated.eligible) continue;
 
+      if (proximityFilter === "school" && evaluated.proximity.tier !== "same_school") continue;
       if (
         proximityFilter === "nearby" &&
         !["same_school", "nearby_campus"].includes(evaluated.proximity.tier)
@@ -832,16 +801,11 @@
     const statusWeight = { accepted: 4, applied: 3, open_any: 2, interested: 1 };
     results.sort((a, b) => {
       if (sortBy === "nearby") {
+        const sameSchool = Number(b.proximity.tier === "same_school") - Number(a.proximity.tier === "same_school");
+        if (sameSchool) return sameSchool;
         const da = a.proximity.distanceKm ?? 99999;
         const db = b.proximity.distanceKm ?? 99999;
         if (da !== db) return da - db;
-      } else if (sortBy === "wins") {
-        const wa = Number(a.candidate.winsCount) || 0;
-        const wb = Number(b.candidate.winsCount) || 0;
-        if (wb !== wa) return wb - wa;
-        const ha = Number(a.candidate.hackathonsAttended) || 0;
-        const hb = Number(b.candidate.hackathonsAttended) || 0;
-        if (hb !== ha) return hb - ha;
       } else if (sortBy === "status") {
         const sa = statusWeight[a.eventStatus] || 0;
         const sb = statusWeight[b.eventStatus] || 0;
@@ -860,14 +824,14 @@
     if (viewerId === targetId) return true;
     const teams = Array.isArray(state.teams) ? state.teams : [];
     return teams.some((t) => {
-      const ids = (t.members || []).map((m) => m.id);
+      const ids = (t.members || []).filter((m) => m.contactConsent !== false).map((m) => m.id);
       return ids.includes(viewerId) && ids.includes(targetId);
     });
   }
 
   // Three weeks (21 days) before an event, ask anyone still on "applied": "Did you get in?"
   function daysUntilEvent(ev, nowMs = Date.now()) {
-    if (!ev || (!ev.startUTC && !ev.start)) return null;
+    if (!ev || ev.dateKind === "submission" || (!ev.startUTC && !ev.start)) return null;
     const startMs = Date.parse(ev.startUTC || ev.start + "T00:00:00Z");
     if (!Number.isFinite(startMs)) return null;
     return Math.ceil((startMs - nowMs) / 86400000);
@@ -1073,14 +1037,15 @@
         }
       }
 
-      // 4. Goal & experience reputation alignment (up to 17 pts)
+      // 4. Shared goals and event participation (up to 17 points)
       if (team.goal && c.goal === team.goal) {
         score += 10;
         reasons.push("Same goal (" + (GOAL_LABELS[c.goal] || c.goal) + ")");
       }
-      if (Number(c.winsCount) > 0) {
-        score += Math.min(7, 3 + Number(c.winsCount));
-        reasons.push(c.winsCount + (c.winsCount === 1 ? " hackathon win" : " hackathon wins"));
+      const eventStatus = c.eventStatuses?.[team.eventId];
+      if (eventStatus === "accepted" || eventStatus === "applied") {
+        score += eventStatus === "accepted" ? 7 : 4;
+        reasons.push(eventStatus === "accepted" ? "Reports acceptance for this event" : "Applied to this event");
       }
 
       results.push({
@@ -1110,8 +1075,14 @@
     };
   }
 
-  function createStore({ storage } = {}) {
-    const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+  function createStore({ storage, memoryOnly = false } = {}) {
+    let inMemory = null;
+    const store = memoryOnly ? {
+      getItem: () => inMemory,
+      setItem: (_key, value) => { inMemory = value; },
+      removeItem: () => { inMemory = null; },
+    } : storage || (typeof localStorage !== "undefined" ? localStorage : null);
+    const clear = () => store?.removeItem(STATE_KEY);
 
     function load() {
       if (!store) return defaultState();
@@ -1329,6 +1300,7 @@
     return {
       load,
       save,
+      clear,
       setEventStatus,
       sendTeamRequest,
       respondTeamRequest,

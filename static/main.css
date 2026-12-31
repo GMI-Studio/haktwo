@@ -1973,6 +1973,13 @@ body.pz-open {
   flex-wrap: wrap;
   margin-bottom: 18px;
 }
+.accuracy-nudge strong,
+.accuracy-nudge small {
+  display: block;
+}
+.accuracy-nudge small {
+  margin-top: 4px;
+}
 .teams-heading {
   align-items: flex-end;
   flex-wrap: wrap;
@@ -2020,7 +2027,14 @@ body.pz-open {
   font-weight: 550;
   color: var(--muted);
   border-bottom: 2px solid transparent;
-  white-space: nowrap;
+}
+@media (max-width: 525px) {
+  .teams-subtabs button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 4px;
+    font-size: 12px;
+  }
 }
 .teams-subtabs button[aria-selected="true"] {
   color: var(--accent);

@@ -52,7 +52,7 @@
             class="filter"
             id="forYou"
             aria-expanded="false"
-            aria-haspopup="dialog"
+            aria-controls="profilePage"
             hidden
           >
             <svg aria-hidden="true" viewBox="0 0 20 20">
@@ -252,7 +252,7 @@
         <div>
           <h1>Teams</h1>
           <p id="teamsSubtitle" class="auth-sub">
-            Smart teammate matching by tech stack, complementary roles, campus proximity, and hackathon track record.
+            Find teammates from your campus and nearby schools.
           </p>
         </div>
         <div class="teams-event-picker">
@@ -269,12 +269,11 @@
       <div id="teamsStatusBar" class="teams-status-bar" hidden>
         <div class="teams-status-left">
           <strong id="teamsStatusHeading">Your status for this event</strong>
-          <small id="teamsStatusHint">Set Applied or Accepted to form or join a team.</small>
+          <small id="teamsStatusHint">Share your application status with future teammates.</small>
         </div>
         <div class="teams-status-right">
           <div id="teamsStatusButtons" class="pill-group" role="group" aria-label="Event attendance status"></div>
           <div class="teams-status-actions">
-            <button type="button" id="teamsAlertBtn" class="filter">Alert me when someone joins</button>
             <button type="button" id="teamsShareBtn" class="quiet">Share link</button>
           </div>
         </div>
@@ -283,18 +282,18 @@
       <div id="teamsAccuracyNudge" class="accuracy-nudge" hidden></div>
 
       <div class="teams-subtabs" role="tablist" aria-label="Teams sections">
-        <button type="button" id="teamsSubFind" role="tab" aria-selected="true">
+        <button type="button" id="teamsSubFind" role="tab" aria-controls="teamsFindSection" aria-selected="true">
           Find teammates
         </button>
-        <button type="button" id="teamsSubOpen" role="tab" aria-selected="false">
+        <button type="button" id="teamsSubOpen" role="tab" aria-controls="teamsOpenSection" aria-selected="false">
           Teams &amp; open spots
         </button>
-        <button type="button" id="teamsSubRequests" role="tab" aria-selected="false">
+        <button type="button" id="teamsSubRequests" role="tab" aria-controls="teamsRequestsSection" aria-selected="false">
           Requests &amp; safety <span id="requestsBadge" class="mono-badge" hidden></span>
         </button>
       </div>
 
-      <section id="teamsFindSection">
+      <section id="teamsFindSection" role="tabpanel" aria-labelledby="teamsSubFind">
         <div class="teams-filters">
           <label class="search teams-search">
             <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -304,14 +303,13 @@
             <input
               id="teamsSearch"
               type="search"
-              placeholder="School, skill, hackathon won, name…"
-              aria-label="Filter teammates by school, skill, win, or name"
+              placeholder="School, city, skill, name…"
+              aria-label="Filter teammates by school, city, skill, or name"
             />
           </label>
           <select id="teamsSort" aria-label="Sort teammates">
-            <option value="best">Best match</option>
+            <option value="best">Best fit for my team</option>
             <option value="nearby">Nearest campus / area</option>
-            <option value="wins">Most wins &amp; experience</option>
             <option value="status">Accepted first</option>
           </select>
           <select id="teamsRoleFilter" aria-label="Filter by role">
@@ -325,7 +323,8 @@
           </select>
           <select id="teamsProxFilter" aria-label="Filter by campus proximity">
             <option value="">Any distance</option>
-            <option value="nearby">Same or nearby campus</option>
+            <option value="school">Same school or university</option>
+            <option value="nearby">Same school or nearby (up to 30 km)</option>
             <option value="region">Same province / state</option>
           </select>
           <select id="teamsGoalFilter" aria-label="Filter by goal">
@@ -342,7 +341,7 @@
         <div id="teamsPeopleList" class="teams-grid"></div>
       </section>
 
-      <section id="teamsOpenSection" hidden>
+      <section id="teamsOpenSection" role="tabpanel" aria-labelledby="teamsSubOpen" hidden>
         <div class="teams-create-head">
           <div>
             <h2>Start or join a team</h2>
@@ -382,7 +381,7 @@
         </form>
         <div class="sectionHead mt-md">
           <h2>Your teams</h2>
-          <small>Turns Confirmed once everyone is accepted</small>
+          <small>See teammates’ reported application status</small>
         </div>
         <div id="myTeamsList" class="teams-grid"></div>
         <div class="sectionHead mt-lg">
@@ -392,21 +391,14 @@
         <div id="openTeamsList" class="teams-grid"></div>
       </section>
 
-      <section id="teamsRequestsSection" hidden>
+      <section id="teamsRequestsSection" role="tabpanel" aria-labelledby="teamsSubRequests" hidden>
         <div class="requests-stack">
           <div>
             <div class="sectionHead">
               <h2>Team requests</h2>
-              <small>Contacts unlock only while you share an active team</small>
+              <small>Contact sharing requires active membership and consent</small>
             </div>
             <div id="requestsList" class="friends-list"></div>
-          </div>
-          <div id="alertsSummaryWrap" class="mt-lg" hidden>
-            <div class="sectionHead">
-              <h2>Event alerts</h2>
-              <small>We'll notify you when someone joins these hackathons</small>
-            </div>
-            <div id="alertsList" class="friends-list"></div>
           </div>
           <div id="blockedWrap" class="mt-lg" hidden>
             <div class="sectionHead">
@@ -569,7 +561,7 @@
           </div>
           <label class="tick auth-open-any">
             <input type="checkbox" id="tpOpenAny" />
-            Open to any event (match with people free on similar dates)
+            Open to teammates who are still choosing an event
           </label>
         </section>
 
@@ -609,7 +601,7 @@
             <span id="devpostConnBadge" class="tag low">Not connected</span>
           </div>
           <p class="auth-sub">
-            Connect your Devpost account to showcase your hackathon wins, badges, and shipped projects on your public Haktwo profile.
+            Add a Devpost profile link and any projects you want to share with other Haktwo members.
           </p>
           <div class="devpost-connect-row">
             <label class="devpost-input-wrap">
@@ -621,11 +613,7 @@
                 placeholder="https://devpost.com/your-handle"
               />
             </label>
-            <button type="button" id="devpostSyncBtn" class="filter">
-              Sync from Devpost
-            </button>
           </div>
-          <p id="devpostSyncStatus" class="auth-hint" role="status" hidden></p>
 
           <div class="ask pt-sm">
             <label class="wide">
@@ -873,36 +861,7 @@
             </svg>
             <span>Continue with GitHub</span>
           </button>
-          <button type="button" class="oauth-btn" data-provider="devpost">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="#003E54" d="M6 3h12l5 9-5 9H6L1 12 6 3zm2.6 4.5v9h3.6c2.6 0 4.5-1.8 4.5-4.5s-1.9-4.5-4.5-4.5H8.6zm2.2 2h1.3c1.4 0 2.3.9 2.3 2.5s-.9 2.5-2.3 2.5h-1.3v-5z"/>
-            </svg>
-            <span>Continue with Devpost</span>
-          </button>
         </div>
-
-        <form id="authProviderForm" class="auth-provider-box" hidden>
-          <div class="auth-provider-head">
-            <strong id="authProviderLabel">Connect account</strong>
-            <button type="button" id="authProviderBack" class="link">Cancel</button>
-          </div>
-          <p id="authProviderHint" class="auth-hint"></p>
-          <div class="auth-fields">
-            <label id="authProviderHandleWrap" hidden>
-              <span id="authProviderHandleLabel">Username</span>
-              <input id="authProviderHandle" maxlength="80" autocomplete="off" spellcheck="false" />
-            </label>
-            <label>
-              <span>Email</span>
-              <input id="authProviderEmail" type="email" maxlength="254" autocomplete="email" required />
-            </label>
-            <label>
-              <span>Display name</span>
-              <input id="authProviderName" maxlength="100" autocomplete="name" />
-            </label>
-          </div>
-          <button class="cta auth-submit" id="authProviderSubmit">Continue</button>
-        </form>
 
         <div class="auth-divider"><span>or with email</span></div>
 
