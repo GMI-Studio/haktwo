@@ -86,6 +86,53 @@ class DevpostParserTests(unittest.TestCase):
         self.assertEqual(by_id["devpost-33001"]["country"], "CA")
         self.assertEqual(by_id["devpost-33001"]["zone"], "America/Toronto")
 
+    def test_venue_resolution_and_refusal_of_unresolvable_buildings(self):
+        payload = {
+            "hackathons": [
+                {
+                    "id": 40001,
+                    "title": "nwHacks 2027",
+                    "displayed_location": {"location": "UBC LSI Life Sciences Institute"},
+                    "url": "https://nwhacks-2027.devpost.com/",
+                    "submission_period_dates": "Jan 16 - 17, 2027",
+                    "organization_name": "nwPlus",
+                },
+                {
+                    "id": 40002,
+                    "title": "CruzHacks 2027",
+                    "displayed_location": {"location": "UC Santa Cruz - Stevenson Event Center"},
+                    "url": "https://cruzhacks27.devpost.com/",
+                    "submission_period_dates": "Jan 16 - 17, 2027",
+                    "organization_name": "CruzHacks",
+                },
+                {
+                    "id": 40003,
+                    "title": "Mystery Building Hack",
+                    "displayed_location": {"location": "Random Science Building"},
+                    "url": "https://mystery.devpost.com/",
+                    "submission_period_dates": "Jan 16 - 17, 2027",
+                    "organization_name": "Mystery Org",
+                },
+                {
+                    "id": 40004,
+                    "title": "TBD Venue Hack",
+                    "displayed_location": {"location": "TBD"},
+                    "url": "https://tbd.devpost.com/",
+                    "submission_period_dates": "Jan 16 - 17, 2027",
+                    "organization_name": "",
+                },
+            ]
+        }
+        rows = devpost.parse(payload, now=NOW)
+        by_id = {r["id"]: r for r in rows}
+        self.assertEqual(set(by_id), {"devpost-40001", "devpost-40002"})
+        self.assertEqual(by_id["devpost-40001"]["city"], "Vancouver")
+        self.assertEqual(by_id["devpost-40001"]["country"], "CA")
+        self.assertEqual(by_id["devpost-40001"]["venue"], "UBC LSI Life Sciences Institute")
+        self.assertEqual(by_id["devpost-40002"]["city"], "Santa Cruz")
+        self.assertEqual(by_id["devpost-40002"]["country"], "US")
+        self.assertEqual(by_id["devpost-40002"]["region"], "CA")
+
     def test_profile_handle_and_html_parser(self):
         self.assertEqual(
             devpost.normalize_devpost_handle("https://devpost.com/priya-nair?tab=projects"),

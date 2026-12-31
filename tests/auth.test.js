@@ -13,7 +13,7 @@ function memoryStorage() {
 }
 
 test("email signup validates inputs and prevents duplicate accounts", async () => {
-  const client = Auth.createClient({ storage: memoryStorage() });
+  const client = Auth.createClient({ config: { mode: "local" }, storage: memoryStorage() });
   await assert.rejects(
     () => client.signUpEmail({ email: "bad-email", password: "password123" }),
     /valid email/i,
@@ -42,7 +42,7 @@ test("email signup validates inputs and prevents duplicate accounts", async () =
 });
 
 test("email sign out and sign in checks password", async () => {
-  const client = Auth.createClient({ storage: memoryStorage() });
+  const client = Auth.createClient({ config: { mode: "local" }, storage: memoryStorage() });
   await client.signUpEmail({
     email: "sam@example.com",
     password: "supersecret",
@@ -64,7 +64,7 @@ test("email sign out and sign in checks password", async () => {
 });
 
 test("Google, GitHub, and Devpost merge accounts with the same verified email", async () => {
-  const client = Auth.createClient({ storage: memoryStorage() });
+  const client = Auth.createClient({ config: { mode: "local" }, storage: memoryStorage() });
   const g = await client.signInProvider("google", {
     email: "maya@uwaterloo.ca",
     name: "Maya Chen",
@@ -112,6 +112,8 @@ test("profile draft pre-fills from browser data and excludes résumé and essays
   assert.equal("kitResume" in draft, false);
   assert.equal("kitAbout" in draft, false);
   assert.equal("kitProject" in draft, false);
+  // Never guess starter skills even for GitHub users
+  assert.deepEqual(draft.skills, []);
   assert.equal(draft.confirmed, false);
 });
 
@@ -133,7 +135,7 @@ test("skills parser deduplicates and caps at 8 skills", () => {
 });
 
 test("deleteAccount removes account, session, and saved team profile", async () => {
-  const client = Auth.createClient({ storage: memoryStorage() });
+  const client = Auth.createClient({ config: { mode: "local" }, storage: memoryStorage() });
   const { session } = await client.signUpEmail({
     email: "temp@example.com",
     password: "password123",
@@ -276,11 +278,29 @@ test("GitHub live sync data sanitizes languages/repos and adds GitHub Verified b
   assert.ok(Auth.deriveAchievements(clean).includes("GitHub Verified"));
 });
 
-test("supabase mode syncs profile, contacts, teams, applications, and deletes via RPC", async () => {
+test("disabled mode blocks unverified sign-in when Supabase is not configured", async () => {
+  const client = Auth.createClient({
+    config: { mode: "disabled", enabled: false },
+    storage: memoryStorage(),
+  });
+  assert.equal(client.mode, "disabled");
+  await assert.rejects(
+    () => client.signInProvider("google", { email: "spoof@example.com" }),
+    /not enabled/i,
+  );
+  await assert.rejects(
+    () => client.signUpEmail({ email: "a@example.com", password: "password123" }),
+    /not enabled/i,
+  );
+});
+
+test("supabase mode syncs profile, deletes cleared contact, uses accept RPC, surfaces errors, and deletes via RPC", async () => {
   const calls = [];
   const uid = "11111111-1111-4111-8111-111111111111";
   const otherUid = "22222222-2222-4222-8222-222222222222";
   const teamUuid = "33333333-3333-4333-8333-333333333333";
+  const reqUuid = "44444444-4444-4444-8444-444444444444";
+  let failNext = false;
 
   const client = Auth.createClient({
     config: {
@@ -291,6 +311,14 @@ test("supabase mode syncs profile, contacts, teams, applications, and deletes vi
     storage: memoryStorage(),
     fetchImpl: async (url, opts = {}) => {
       calls.push({ url, method: opts.method || "GET", body: opts.body ? JSON.parse(opts.body) : null });
+      if (failNext) {
+        failNext = false;
+        return {
+          ok: false,
+          status: 403,
+          text: async () => JSON.stringify({ message: "Student stage cannot be changed once set" }),
+        };
+      }
       if (url.endsWith("/auth/v1/signup")) {
         return {
           ok: true,
@@ -309,6 +337,13 @@ test("supabase mode syncs profile, contacts, teams, applications, and deletes vi
           text: async () => JSON.stringify([{ id: teamUuid }]),
         };
       }
+      if (url.endsWith("/rest/v1/rpc/accept_team_request")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify(teamUuid),
+        };
+      }
       if (url.includes("/rest/v1/profiles?confirmed=eq.true")) {
         return {
           ok: true,
@@ -320,6 +355,7 @@ test("supabase mode syncs profile, contacts, teams, applications, and deletes vi
                 id: otherUid,
                 name: "Priya",
                 school: "Wilfrid Laurier University",
+                stage: "university",
                 roles: ["design"],
                 skills: ["Figma"],
                 confirmed: true,
@@ -327,7 +363,7 @@ test("supabase mode syncs profile, contacts, teams, applications, and deletes vi
             ]),
         };
       }
-      if (url.includes("/rest/v1/contacts")) {
+      if (url.includes("/rest/v1/contacts") && (!opts.method || opts.method === "GET")) {
         return {
           ok: true,
           status: 200,
@@ -339,9 +375,10 @@ test("supabase mode syncs profile, contacts, teams, applications, and deletes vi
   });
 
   await client.signUpEmail({ email: "ahaan@uwaterloo.ca", password: "password123", name: "Ahaan" });
-  client.saveProfile(uid, {
+  await client.saveProfileRemote(uid, {
     name: "Ahaan",
     school: "University of Waterloo",
+    stage: "university",
     roles: ["ai", "backend"],
     skills: ["Python", "PyTorch"],
     contactType: "discord",
@@ -349,7 +386,22 @@ test("supabase mode syncs profile, contacts, teams, applications, and deletes vi
     availableFrom: "2027-01-10",
     availableUntil: "2027-04-30",
   });
-  await new Promise((r) => setTimeout(r, 15));
+
+  // Clearing contact value must DELETE the saved contact row
+  await client.saveProfileRemote(uid, {
+    name: "Ahaan",
+    school: "University of Waterloo",
+    stage: "university",
+    contactType: "discord",
+    contactValue: "",
+  });
+
+  // Failed remote saves must surface errors rather than hiding them
+  failNext = true;
+  await assert.rejects(
+    () => client.saveProfileRemote(uid, { name: "Ahaan", stage: "school" }),
+    /stage cannot be changed/i,
+  );
 
   const createdTeamId = await client.syncCreateTeam({
     name: "KW Builders",
@@ -361,9 +413,12 @@ test("supabase mode syncs profile, contacts, teams, applications, and deletes vi
   assert.equal(createdTeamId, teamUuid);
 
   await client.syncEventStatus("hackcanada27", "accepted");
-  await client.syncFriend(otherUid, true);
-  // Sample non-UUID IDs must be safely ignored rather than hitting Postgres with invalid UUIDs
-  assert.equal(await client.syncFriend("hkr_priya", true), false);
+  const acceptedTeam = await client.syncAcceptRequest(reqUuid);
+  assert.equal(acceptedTeam, teamUuid);
+  await client.syncCancelRequest(reqUuid);
+  await client.syncDeclineRequest(reqUuid);
+  await client.syncAlert("hackcanada27", true);
+  await client.syncReport({ targetId: otherUid, reason: "Spam", details: "Test" });
 
   const dir = await client.fetchRemoteDirectory();
   assert.equal(dir.length, 1);
@@ -375,9 +430,12 @@ test("supabase mode syncs profile, contacts, teams, applications, and deletes vi
   const urls = calls.map((c) => `${c.method} ${c.url.replace("https://proj.supabase.co", "")}`);
   assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/profiles")));
   assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/contacts")));
+  assert.ok(urls.some((u) => u.startsWith("DELETE /rest/v1/contacts?user_id=eq.")));
   assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/teams")));
   assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/team_members")));
   assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/going")));
-  assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/friends")));
+  assert.ok(urls.some((u) => u === "POST /rest/v1/rpc/accept_team_request"));
+  assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/alerts")));
+  assert.ok(urls.some((u) => u.startsWith("POST /rest/v1/reports")));
   assert.ok(urls.some((u) => u === "POST /rest/v1/rpc/delete_my_account"));
 });

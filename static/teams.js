@@ -592,7 +592,11 @@
       return { eligible: false, score: -1, reasons: [], checkpoints: {} };
     }
 
-    // Spec rule: High school students match ONLY with high school students.
+    // Spec rule: Student stage is required before matching, and high school students
+    // match ONLY with high school students.
+    if (!me.stage || !candidate.stage) {
+      return { eligible: false, score: -1, reasons: [], checkpoints: {} };
+    }
     if (me.stage === "school" || candidate.stage === "school") {
       if (me.stage !== candidate.stage) {
         return { eligible: false, score: -1, reasons: [], checkpoints: {} };
@@ -758,14 +762,6 @@
     checkpoints.statusInterests = statusScore + intScore;
     total += statusScore + intScore;
 
-    // Friend bonus
-    const friends = options.friends instanceof Set ? options.friends : new Set(options.friends || []);
-    const isFriend = friends.has(candidate.id);
-    if (isFriend) {
-      total += 4;
-      reasons.unshift("Already friends on Haktwo");
-    }
-
     if (!reasons.length) {
       reasons.push(
         theirStatus === "open_any"
@@ -779,7 +775,6 @@
       score: Math.round(total),
       proximity: prox,
       eventStatus: theirStatus,
-      isFriend,
       reasons: reasons.slice(0, 4),
       checkpoints,
     };
@@ -859,18 +854,10 @@
     return results;
   }
 
-  // Contacts are strictly hidden until both teammates have an accepted match or share a team.
+  // Contacts are strictly hidden unless both teammates share an active team right now.
   function canViewContact(viewerId, targetId, state = {}) {
     if (!viewerId || !targetId) return false;
     if (viewerId === targetId) return true;
-    const reqs = Array.isArray(state.requests) ? state.requests : [];
-    const acceptedReq = reqs.some(
-      (r) =>
-        r.status === "accepted" &&
-        ((r.fromId === viewerId && r.toId === targetId) ||
-          (r.fromId === targetId && r.toId === viewerId)),
-    );
-    if (acceptedReq) return true;
     const teams = Array.isArray(state.teams) ? state.teams : [];
     return teams.some((t) => {
       const ids = (t.members || []).map((m) => m.id);
@@ -878,450 +865,18 @@
     });
   }
 
-  // Realistic sample hacker directory so users can test Waterloo/Laurier/UofT/Western proximity,
-  // AI/ML + Design + Frontend matching, hackathon wins, high-school safety filter, and friends right away.
-  function sampleHackers(eventIds = []) {
-    const primary = eventIds[0] || "hackcanada27";
-    const second = eventIds[1] || "delta13";
-    const third = eventIds[2] || "mc14";
-    const fourth = eventIds[3] || "illinois27";
+  // Three weeks (21 days) before an event, ask anyone still on "applied": "Did you get in?"
+  function daysUntilEvent(ev, nowMs = Date.now()) {
+    if (!ev || (!ev.startUTC && !ev.start)) return null;
+    const startMs = Date.parse(ev.startUTC || ev.start + "T00:00:00Z");
+    if (!Number.isFinite(startMs)) return null;
+    return Math.ceil((startMs - nowMs) / 86400000);
+  }
 
-    return [
-      {
-        id: "hkr_priya",
-        name: "Priya Nair",
-        school: "Wilfrid Laurier University",
-        program: "Computer Science & BBA",
-        yearOfEducation: "3rd year",
-        city: "Waterloo",
-        country: "CA",
-        stage: "university",
-        level: "advanced",
-        interests: "AI, fintech, developer tools",
-        roles: ["design", "frontend", "pitch"],
-        skills: ["Figma", "React", "TypeScript", "Tailwind", "Next.js"],
-        goal: "win",
-        hackathonYears: "1-2",
-        hackathonsAttended: 7,
-        winsCount: 3,
-        wonHackathons: ["Hack the North", "UofTHacks", "DeltaHacks"],
-        github: "https://github.com/priyanair-dev",
-        githubHandle: "priyanair-dev",
-        githubStats: { publicRepos: 24, totalStars: 48, followers: 31 },
-        githubLanguages: [
-          { name: "TypeScript", count: 11, pct: 52 },
-          { name: "CSS", count: 5, pct: 24 },
-          { name: "Python", count: 5, pct: 24 },
-        ],
-        githubRepos: [
-          {
-            name: "pulse-ledger-ui",
-            description: "Realtime voice-guided AI fintech dashboard built with Next.js + Tailwind.",
-            language: "TypeScript",
-            stars: 29,
-            forks: 6,
-            topics: ["nextjs", "ai", "fintech"],
-            url: "https://github.com/priyanair-dev",
-            updatedAt: "2026-12-18",
-          },
-          {
-            name: "canvas-flow",
-            description: "Multiplayer Figma-to-React component studio built in 36h at UofTHacks.",
-            language: "TypeScript",
-            stars: 19,
-            forks: 4,
-            topics: ["react", "figma", "design"],
-            url: "https://github.com/priyanair-dev",
-            updatedAt: "2026-11-22",
-          },
-        ],
-        availableFrom: "2027-01-04",
-        availableUntil: "2027-04-30",
-        devpost: "https://devpost.com/priyanair",
-        achievements: ["Best Design Award", "Finalist · Hack the North"],
-        projects: [
-          {
-            id: "prj_priya_1",
-            title: "PulseLedger",
-            hackathon: "Hack the North",
-            tagline: "Real-time AI financial copilot with voice-guided budget simulations.",
-            prize: "Best FinTech Hack",
-            winner: true,
-            builtWith: ["React", "TypeScript", "Figma", "OpenAI"],
-            url: "https://devpost.com/priyanair",
-          },
-          {
-            id: "prj_priya_2",
-            title: "CanvasFlow",
-            hackathon: "UofTHacks",
-            tagline: "Multiplayer Figma-to-React component studio built in 36 hours.",
-            prize: "Best UI/UX Design",
-            winner: true,
-            builtWith: ["Next.js", "Tailwind", "Figma"],
-            url: "https://devpost.com/priyanair",
-          },
-        ],
-        contactType: "discord",
-        contactValue: "priya.designs",
-        openToAnyEvent: true,
-        eventStatuses: { [primary]: "accepted", [second]: "applied" },
-      },
-      {
-        id: "hkr_marcus",
-        name: "Marcus Tan",
-        school: "University of Waterloo",
-        program: "Software Engineering",
-        yearOfEducation: "2nd year",
-        city: "Waterloo",
-        country: "CA",
-        stage: "university",
-        level: "advanced",
-        interests: "AI, agents, distributed systems",
-        roles: ["backend", "ai"],
-        skills: ["Python", "PyTorch", "FastAPI", "PostgreSQL", "Docker", "LangChain"],
-        goal: "win",
-        hackathonYears: "1-2",
-        hackathonsAttended: 6,
-        winsCount: 2,
-        wonHackathons: ["Hack the North", "MakeUofT"],
-        github: "https://github.com/marcustan",
-        githubHandle: "marcustan",
-        githubStats: { publicRepos: 31, totalStars: 64, followers: 42 },
-        githubLanguages: [
-          { name: "Python", count: 14, pct: 58 },
-          { name: "Go", count: 6, pct: 25 },
-          { name: "TypeScript", count: 4, pct: 17 },
-        ],
-        githubRepos: [
-          {
-            name: "tracemind-agent",
-            description: "Autonomous CI debugging agent running ephemeral Docker sandboxes.",
-            language: "Python",
-            stars: 41,
-            forks: 9,
-            topics: ["llm", "agents", "fastapi"],
-            url: "https://github.com/marcustan",
-            updatedAt: "2026-12-20",
-          },
-          {
-            name: "meshsense-ingest",
-            description: "High-throughput MQTT telemetry ingestion pipeline in Go + Postgres.",
-            language: "Go",
-            stars: 23,
-            forks: 5,
-            topics: ["go", "postgres", "iot"],
-            url: "https://github.com/marcustan",
-            updatedAt: "2026-11-15",
-          },
-        ],
-        availableFrom: "2027-01-01",
-        availableUntil: "2027-05-15",
-        devpost: "https://devpost.com/marcustan",
-        achievements: ["Best AI Agent", "Top 10 Finalist"],
-        projects: [
-          {
-            id: "prj_marcus_1",
-            title: "TraceMind",
-            hackathon: "Hack the North",
-            tagline: "Autonomous debugging agent that replays failing CI traces in sandboxes.",
-            prize: "Best Developer Tool",
-            winner: true,
-            builtWith: ["Python", "PyTorch", "FastAPI", "Docker"],
-            url: "https://devpost.com/marcustan",
-          },
-          {
-            id: "prj_marcus_2",
-            title: "MeshSense",
-            hackathon: "MakeUofT",
-            tagline: "Distributed sensor telemetry pipeline for indoor air quality maps.",
-            prize: "2nd Place Overall",
-            winner: true,
-            builtWith: ["Python", "PostgreSQL", "MQTT"],
-            url: "https://devpost.com/marcustan",
-          },
-        ],
-        contactType: "discord",
-        contactValue: "mtan_se",
-        openToAnyEvent: true,
-        eventStatuses: { [primary]: "accepted", [third]: "accepted" },
-      },
-      {
-        id: "hkr_elena",
-        name: "Elena Popescu",
-        school: "University of Toronto",
-        program: "Computer Engineering",
-        yearOfEducation: "3rd year",
-        city: "Toronto",
-        country: "CA",
-        stage: "university",
-        level: "intermediate",
-        interests: "AI, health, robotics, hardware",
-        roles: ["hardware", "ai", "backend"],
-        skills: ["Python", "C++", "PyTorch", "ESP32", "ROS", "OpenCV"],
-        goal: "win",
-        hackathonYears: "1-2",
-        hackathonsAttended: 5,
-        winsCount: 2,
-        wonHackathons: ["MakeUofT", "UofTHacks"],
-        github: "https://github.com/elenapopescu",
-        githubHandle: "elenapopescu",
-        githubStats: { publicRepos: 19, totalStars: 33, followers: 18 },
-        githubLanguages: [
-          { name: "C++", count: 8, pct: 47 },
-          { name: "Python", count: 7, pct: 41 },
-          { name: "C", count: 2, pct: 12 },
-        ],
-        githubRepos: [
-          {
-            name: "gripsense-esp32",
-            description: "ESP32 IMU + OpenCV rehab glove firmware with BLE streaming.",
-            language: "C++",
-            stars: 21,
-            forks: 4,
-            topics: ["esp32", "robotics", "cv"],
-            url: "https://github.com/elenapopescu",
-            updatedAt: "2026-12-09",
-          },
-        ],
-        availableFrom: "2027-01-08",
-        availableUntil: "2027-03-31",
-        devpost: "https://devpost.com/elenapopescu",
-        achievements: ["Hardware Track Winner", "Best Health Hack"],
-        projects: [
-          {
-            id: "prj_elena_1",
-            title: "GripSense Rehab",
-            hackathon: "MakeUofT",
-            tagline: "Low-cost ESP32 smart glove tracking hand recovery with edge computer vision.",
-            prize: "1st Place Hardware",
-            winner: true,
-            builtWith: ["C++", "ESP32", "PyTorch", "OpenCV"],
-            url: "https://devpost.com/elenapopescu",
-          },
-        ],
-        contactType: "discord",
-        contactValue: "elena_hw",
-        openToAnyEvent: true,
-        eventStatuses: { [primary]: "applied", [second]: "accepted" },
-      },
-      {
-        id: "hkr_devon",
-        name: "Devon Brooks",
-        school: "Western University",
-        program: "Computer Science",
-        yearOfEducation: "2nd year",
-        city: "London",
-        country: "CA",
-        stage: "university",
-        level: "intermediate",
-        interests: "Web, AI, climate, social good",
-        roles: ["frontend", "design"],
-        skills: ["React", "TypeScript", "Figma", "Supabase", "Node.js"],
-        goal: "learn",
-        hackathonYears: "<1",
-        hackathonsAttended: 3,
-        winsCount: 1,
-        wonHackathons: ["Hack Western"],
-        github: "https://github.com/devonbrooks",
-        githubHandle: "devonbrooks",
-        githubStats: { publicRepos: 15, totalStars: 14, followers: 12 },
-        githubLanguages: [
-          { name: "TypeScript", count: 7, pct: 58 },
-          { name: "JavaScript", count: 5, pct: 42 },
-        ],
-        githubRepos: [
-          {
-            name: "canopy-map",
-            description: "Satellite urban heat-island planner built with React + Supabase.",
-            language: "TypeScript",
-            stars: 14,
-            forks: 2,
-            topics: ["react", "supabase", "climate"],
-            url: "https://github.com/devonbrooks",
-            updatedAt: "2026-12-04",
-          },
-        ],
-        availableFrom: "2027-01-01",
-        availableUntil: "2027-04-15",
-        devpost: "https://devpost.com/devonbrooks",
-        achievements: ["Best Social Impact"],
-        projects: [
-          {
-            id: "prj_devon_1",
-            title: "CanopyMap",
-            hackathon: "Hack Western",
-            tagline: "Satellite heat-island planner helping cities plant shade trees.",
-            prize: "Best Climate & Sustainability Hack",
-            winner: true,
-            builtWith: ["React", "TypeScript", "Supabase", "Figma"],
-            url: "https://devpost.com/devonbrooks",
-          },
-        ],
-        contactType: "instagram",
-        contactValue: "@devon.builds",
-        openToAnyEvent: true,
-        eventStatuses: { [primary]: "applied", [second]: "applied" },
-      },
-      {
-        id: "hkr_zara",
-        name: "Zara Al-Mansoor",
-        school: "McMaster University",
-        program: "Mechatronics Engineering",
-        yearOfEducation: "4th year",
-        city: "Hamilton",
-        country: "CA",
-        stage: "university",
-        level: "advanced",
-        interests: "Hardware, health, computer vision",
-        roles: ["hardware", "pitch"],
-        skills: ["Arduino", "Python", "CAD", "PCB", "TensorFlow", "Figma"],
-        goal: "win",
-        hackathonYears: "3+",
-        hackathonsAttended: 10,
-        winsCount: 4,
-        wonHackathons: ["DeltaHacks", "MakeUofT", "McHacks", "PennApps"],
-        github: "https://github.com/zara-mech",
-        githubHandle: "zara-mech",
-        githubStats: { publicRepos: 22, totalStars: 52, followers: 37 },
-        githubLanguages: [
-          { name: "Python", count: 9, pct: 50 },
-          { name: "C++", count: 6, pct: 33 },
-          { name: "C", count: 3, pct: 17 },
-        ],
-        githubRepos: [
-          {
-            name: "echocane-nav",
-            description: "Ultrasonic haptic navigation module with TensorFlow Lite.",
-            language: "Python",
-            stars: 38,
-            forks: 7,
-            topics: ["arduino", "hardware", "ai"],
-            url: "https://github.com/zara-mech",
-            updatedAt: "2026-12-12",
-          },
-        ],
-        availableFrom: "2027-01-05",
-        availableUntil: "2027-04-30",
-        devpost: "https://devpost.com/zara-mech",
-        achievements: ["4x Hackathon Winner", "Best Pitch"],
-        projects: [
-          {
-            id: "prj_zara_1",
-            title: "EchoCane",
-            hackathon: "DeltaHacks",
-            tagline: "Ultrasonic haptic navigation attachment for visually impaired walkers.",
-            prize: "1st Place Overall",
-            winner: true,
-            builtWith: ["Arduino", "Python", "CAD", "TensorFlow"],
-            url: "https://devpost.com/zara-mech",
-          },
-        ],
-        contactType: "discord",
-        contactValue: "zara_builds",
-        openToAnyEvent: true,
-        eventStatuses: { [second]: "accepted", [primary]: "accepted" },
-      },
-      {
-        id: "hkr_lucas",
-        name: "Lucas Bouchard",
-        school: "McGill University",
-        program: "Honours Computer Science",
-        yearOfEducation: "2nd year",
-        city: "Montréal",
-        country: "CA",
-        stage: "university",
-        level: "intermediate",
-        interests: "AI, developer tools, open source",
-        roles: ["backend", "ai", "frontend"],
-        skills: ["Go", "Python", "React", "PostgreSQL", "OpenAI"],
-        goal: "fun",
-        hackathonYears: "<1",
-        hackathonsAttended: 2,
-        winsCount: 0,
-        wonHackathons: [],
-        github: "https://github.com/lucasbouchard",
-        devpost: "https://devpost.com/lucasbouchard",
-        contactType: "discord",
-        contactValue: "lucas_mtl",
-        openToAnyEvent: true,
-        eventStatuses: { [third]: "accepted", [primary]: "interested" },
-      },
-      {
-        id: "hkr_sofia",
-        name: "Sofia Alvarez",
-        school: "MIT",
-        program: "EECS",
-        yearOfEducation: "3rd year",
-        city: "Cambridge",
-        country: "US",
-        stage: "university",
-        level: "advanced",
-        interests: "AI, extended reality, robotics",
-        roles: ["ai", "frontend", "pitch"],
-        skills: ["PyTorch", "Three.js", "TypeScript", "Python", "Swift"],
-        goal: "win",
-        hackathonYears: "3+",
-        hackathonsAttended: 9,
-        winsCount: 4,
-        wonHackathons: ["MIT Reality Hack", "HackMIT", "TreeHacks"],
-        github: "https://github.com/sofia-xr",
-        devpost: "https://devpost.com/sofia-xr",
-        contactType: "discord",
-        contactValue: "sofia_xr",
-        openToAnyEvent: true,
-        eventStatuses: { [fourth]: "accepted", [primary]: "applied" },
-      },
-      {
-        id: "hkr_noah",
-        name: "Noah Kim",
-        school: "University of Illinois Urbana-Champaign",
-        program: "Computer Science",
-        yearOfEducation: "1st year",
-        city: "Urbana-Champaign",
-        country: "US",
-        stage: "university",
-        level: "beginner",
-        interests: "AI, games, web",
-        roles: ["frontend", "pitch"],
-        skills: ["JavaScript", "React", "HTML", "CSS", "Python"],
-        goal: "learn",
-        hackathonYears: "first",
-        hackathonsAttended: 0,
-        winsCount: 0,
-        wonHackathons: [],
-        github: "https://github.com/noahkim-cs",
-        devpost: "https://devpost.com/noahkim",
-        contactType: "discord",
-        contactValue: "noah_uiuc",
-        openToAnyEvent: true,
-        eventStatuses: { [fourth]: "applied", [primary]: "interested" },
-      },
-      {
-        id: "hkr_maya_hs",
-        name: "Maya Patel",
-        school: "Waterloo Collegiate Institute",
-        program: "High School STEM",
-        yearOfEducation: "Grade 11",
-        city: "Waterloo",
-        country: "CA",
-        stage: "school",
-        level: "intermediate",
-        interests: "AI, web, education",
-        roles: ["frontend", "design"],
-        skills: ["React", "Figma", "Python", "Tailwind"],
-        goal: "learn",
-        hackathonYears: "<1",
-        hackathonsAttended: 2,
-        winsCount: 1,
-        wonHackathons: ["JamHacks"],
-        github: "https://github.com/mayapatel-hs",
-        devpost: "https://devpost.com/mayapatel",
-        contactType: "discord",
-        contactValue: "maya_hs",
-        openToAnyEvent: true,
-        eventStatuses: { [primary]: "applied", [second]: "accepted" },
-      },
-    ];
+  function needsCheckInReminder(ev, status, nowMs = Date.now()) {
+    if (status !== "applied") return false;
+    const days = daysUntilEvent(ev, nowMs);
+    return days !== null && days >= 0 && days <= 21;
   }
 
   function teamReputation(team = {}, profilesById = new Map()) {
@@ -1464,6 +1019,7 @@
 
     for (const c of candidates) {
       if (!c || memberIds.has(c.id) || blocked.has(c.id)) continue;
+      if (!c.stage || !teamStages.size) continue;
       if (teamIsHighSchool || c.stage === "school") {
         if (!(teamIsHighSchool && c.stage === "school")) continue;
       }
@@ -1543,289 +1099,14 @@
     return { gaps, matches: results.slice(0, options.limit || 3) };
   }
 
-  // Team Weekend Overlap Planner: finds hackathons where the whole squad is free
-  // and computes a conflict-free schedule respecting travel buffer hours.
-  function planSquadWeekends(events = [], members = [], options = {}) {
-    const bufferHours = Math.max(0, Number(options.bufferHours) || 0);
-    const bufferMs = bufferHours * 3600000;
-    const modeFilter = options.mode || "";
-    const nowMs = options.nowMs || Date.now();
-    const squad = Array.isArray(members) && members.length ? members : [{ id: "me", name: "You" }];
-
-    function memberCheck(member, ev) {
-      const evStart = ev.start || "";
-      const evEnd = ev.end || evStart;
-      if (member.availableFrom && evEnd < member.availableFrom) {
-        return { ok: false, reason: "before free date" };
-      }
-      if (member.availableUntil && evStart > member.availableUntil) {
-        return { ok: false, reason: "after free date" };
-      }
-      if (member.mode && ev.mode && fold(member.mode) !== fold(ev.mode)) {
-        return { ok: false, reason: "prefers " + member.mode };
-      }
-      return { ok: true, reason: "free" };
-    }
-
-    const upcoming = events
-      .filter((e) => {
-        if (!e || !e.start || !e.end) return false;
-        const endTs = Date.parse(e.endUTC || e.end + "T23:59:59Z");
-        if (Number.isFinite(endTs) && endTs < nowMs) return false;
-        if (modeFilter && fold(e.mode) !== fold(modeFilter)) return false;
-        return true;
-      })
-      .sort((a, b) => (a.startUTC || a.start).localeCompare(b.startUTC || b.start));
-
-    const compatible = [];
-    const partial = [];
-
-    for (const ev of upcoming) {
-      const checks = squad.map((m) => ({ member: m, ...memberCheck(m, ev) }));
-      const freeCount = checks.filter((c) => c.ok).length;
-      const entry = {
-        event: ev,
-        checks,
-        freeCount,
-        totalMembers: squad.length,
-        allFree: freeCount === squad.length,
-      };
-      if (entry.allFree) compatible.push(entry);
-      else if (freeCount > 0 && squad.length > 1) partial.push(entry);
-    }
-
-    // Greedy non-overlapping schedule over full-squad compatible hackathons
-    const schedule = [];
-    const clashes = [];
-    for (const entry of compatible) {
-      const ev = entry.event;
-      const sMs = Date.parse(ev.startUTC || ev.start + "T00:00:00Z");
-      const eMs = Date.parse(ev.endUTC || ev.end + "T23:59:59Z");
-      const prev = schedule[schedule.length - 1];
-      if (!prev) {
-        schedule.push(entry);
-        continue;
-      }
-      const prevEnd = Date.parse(prev.event.endUTC || prev.event.end + "T23:59:59Z");
-      if (sMs >= prevEnd + bufferMs) {
-        schedule.push(entry);
-      } else {
-        clashes.push({
-          ...entry,
-          clashesWith: prev.event.title,
-          reason: sMs < prevEnd ? "Overlaps " + prev.event.title : "Within " + bufferHours + "h buffer of " + prev.event.title,
-        });
-      }
-    }
-
-    return {
-      squad,
-      compatible: compatible.slice(0, 40),
-      partial: partial.slice(0, 15),
-      schedule: schedule.slice(0, 20),
-      clashes: clashes.slice(0, 20),
-      exportIds: schedule.slice(0, 20).map((x) => x.event.id),
-    };
-  }
-
-  function defaultHostedApp(eventId, ev = null) {
-    const title = ev?.title || "this hackathon";
-    return {
-      eventId,
-      enabled: true,
-      teamSizeLimit: 4,
-      requireResume: false,
-      welcomeNote:
-        "Apply to " +
-        title +
-        " in seconds with your Haktwo profile. Your team and verified Devpost/GitHub links attach automatically.",
-      customQuestions: [
-        {
-          id: "q_track",
-          label: "Which track or theme are you most excited for?",
-          placeholder: "AI / ML, Health, Hardware, FinTech…",
-          required: false,
-        },
-        {
-          id: "q_travel",
-          label: "Do you need travel reimbursement or dietary accommodations?",
-          placeholder: "None / Vegetarian / Travel from Waterloo",
-          required: false,
-        },
-      ],
-    };
-  }
-
-  function sampleSubmissionsForEvent(eventId) {
-    return [
-      {
-        id: "sub_sample_priya_" + eventId,
-        eventId,
-        applicantId: "hkr_priya",
-        name: "Priya Nair",
-        email: "priya@mylaurier.ca",
-        school: "Wilfrid Laurier University",
-        program: "Computer Science & BBA",
-        yearOfEducation: "3rd year",
-        github: "https://github.com/priyanair-dev",
-        devpost: "https://devpost.com/priyanair",
-        linkedin: "",
-        teamName: "KW Shippers",
-        teammates: ["Priya Nair", "Devon Brooks"],
-        winsCount: 3,
-        skills: ["Figma", "React", "TypeScript"],
-        customAnswers: {
-          q_track: "AI / ML & Developer Tools",
-          q_travel: "Commuting from Waterloo",
-        },
-        status: "accepted",
-        submittedAt: "2026-12-26T16:20:00Z",
-      },
-      {
-        id: "sub_sample_marcus_" + eventId,
-        eventId,
-        applicantId: "hkr_marcus",
-        name: "Marcus Tan",
-        email: "mtan@uwaterloo.ca",
-        school: "University of Waterloo",
-        program: "Software Engineering",
-        yearOfEducation: "2nd year",
-        github: "https://github.com/marcustan",
-        devpost: "https://devpost.com/marcustan",
-        linkedin: "",
-        teamName: "Waterloo Agent Foundry",
-        teammates: ["Marcus Tan"],
-        winsCount: 2,
-        skills: ["Python", "PyTorch", "FastAPI"],
-        customAnswers: {
-          q_track: "Autonomous Agents",
-          q_travel: "None",
-        },
-        status: "submitted",
-        submittedAt: "2026-12-27T19:45:00Z",
-      },
-    ];
-  }
-
-  function sampleOpenTeams(eventIds = []) {
-    const primary = eventIds[0] || "hackcanada27";
-    const second = eventIds[1] || "delta13";
-    const third = eventIds[2] || "mc14";
-    return [
-      {
-        id: "team_kw_ship",
-        name: "KW Shippers",
-        eventId: primary,
-        maxSize: 4,
-        goal: "win",
-        neededRoles: ["backend", "ai"],
-        pitch:
-          "Building a real-time multimodal copilot for campus transit, live crowding maps, and safe late-night walking routes with voice alerts.",
-        members: [
-          {
-            id: "hkr_priya",
-            name: "Priya Nair",
-            school: "Wilfrid Laurier University",
-            program: "Computer Science & BBA",
-            yearOfEducation: "3rd year",
-            status: "accepted",
-            roles: ["design", "frontend", "pitch"],
-            winsCount: 3,
-            hackathonsAttended: 7,
-            wonHackathons: ["Hack the North", "UofTHacks", "DeltaHacks"],
-            skills: ["Figma", "React", "TypeScript", "Tailwind", "Next.js"],
-          },
-          {
-            id: "hkr_devon",
-            name: "Devon Brooks",
-            school: "Western University",
-            program: "Computer Science",
-            yearOfEducation: "2nd year",
-            status: "applied",
-            roles: ["frontend", "design"],
-            winsCount: 1,
-            hackathonsAttended: 3,
-            wonHackathons: ["Hack Western"],
-            skills: ["React", "TypeScript", "Supabase", "Node.js"],
-          },
-        ],
-      },
-      {
-        id: "team_iron_ring",
-        name: "NorthStar Robotics",
-        eventId: second,
-        maxSize: 4,
-        goal: "win",
-        neededRoles: ["frontend", "design"],
-        pitch:
-          "Edge-AI assistive wearable using ESP32 + on-device computer vision to give real-time spatial audio cues for low-vision navigation.",
-        members: [
-          {
-            id: "hkr_zara",
-            name: "Zara Al-Mansoor",
-            school: "McMaster University",
-            program: "Mechatronics Engineering",
-            yearOfEducation: "4th year",
-            status: "accepted",
-            roles: ["hardware", "pitch"],
-            winsCount: 4,
-            hackathonsAttended: 10,
-            wonHackathons: ["DeltaHacks", "MakeUofT", "McHacks", "PennApps"],
-            skills: ["Arduino", "Python", "CAD", "PCB", "TensorFlow"],
-          },
-          {
-            id: "hkr_elena",
-            name: "Elena Popescu",
-            school: "University of Toronto",
-            program: "Computer Engineering",
-            yearOfEducation: "3rd year",
-            status: "accepted",
-            roles: ["ai", "hardware", "backend"],
-            winsCount: 2,
-            hackathonsAttended: 5,
-            wonHackathons: ["MakeUofT", "UofTHacks"],
-            skills: ["Python", "C++", "PyTorch", "ESP32", "OpenCV"],
-          },
-        ],
-      },
-      {
-        id: "team_uw_agents",
-        name: "Waterloo Agent Foundry",
-        eventId: third,
-        maxSize: 4,
-        goal: "win",
-        neededRoles: ["design", "frontend"],
-        pitch:
-          "Self-healing CI/CD debugger that automatically reproduces failing PR tests inside ephemeral sandboxes and opens verified fix patches.",
-        members: [
-          {
-            id: "hkr_marcus",
-            name: "Marcus Tan",
-            school: "University of Waterloo",
-            program: "Software Engineering",
-            yearOfEducation: "2nd year",
-            status: "accepted",
-            roles: ["backend", "ai"],
-            winsCount: 2,
-            hackathonsAttended: 6,
-            wonHackathons: ["Hack the North", "MakeUofT"],
-            skills: ["Python", "PyTorch", "FastAPI", "PostgreSQL", "Docker", "LangChain"],
-          },
-        ],
-      },
-    ];
-  }
-
   function defaultState() {
     return {
       statuses: {},
       verifiedAccepted: {},
       requests: [],
       teams: [],
-      friends: [],
+      alerts: [],
       blocks: [],
-      hostedApps: {},
-      submissions: [],
     };
   }
 
@@ -1846,13 +1127,8 @@
               : {},
           requests: Array.isArray(parsed.requests) ? parsed.requests : [],
           teams: Array.isArray(parsed.teams) ? parsed.teams : [],
-          friends: Array.isArray(parsed.friends) ? parsed.friends : [],
+          alerts: Array.isArray(parsed.alerts) ? parsed.alerts : [],
           blocks: Array.isArray(parsed.blocks) ? parsed.blocks : [],
-          hostedApps:
-            parsed.hostedApps && typeof parsed.hostedApps === "object"
-              ? parsed.hostedApps
-              : {},
-          submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
         };
       } catch {
         return defaultState();
@@ -1884,12 +1160,20 @@
           }
         }
         state.teams = state.teams.filter((t) => (t.members || []).length > 0);
+      } else if (userId && ["interested", "applied", "accepted"].includes(status)) {
+        for (const t of state.teams) {
+          if (t.eventId === eventId) {
+            for (const m of t.members || []) {
+              if (m.id === userId) m.status = status;
+            }
+          }
+        }
       }
       save(state);
       return state;
     }
 
-    function sendTeamRequest({ fromId, fromName, toId, toName, eventId, note = "", teamId = "" }) {
+    function sendTeamRequest({ id = "", fromId, fromName, toId, toName, eventId, note = "", teamId = "" }) {
       const state = load();
       const existing = state.requests.find(
         (r) =>
@@ -1900,7 +1184,7 @@
       );
       if (existing) return state;
       state.requests.unshift({
-        id: "req_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
+        id: id || "req_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
         fromId,
         fromName,
         toId,
@@ -1919,9 +1203,13 @@
       const state = load();
       const req = state.requests.find((r) => r.id === reqId);
       if (!req) return state;
-      req.status = decision === "accepted" ? "accepted" : "declined";
+      req.status =
+        decision === "accepted"
+          ? "accepted"
+          : decision === "cancelled"
+            ? "cancelled"
+            : "declined";
       if (req.status === "accepted") {
-        // Place both teammates on a shared team if not already on one for this event
         let team = req.teamId
           ? state.teams.find((t) => t.id === req.teamId)
           : state.teams.find(
@@ -1959,18 +1247,18 @@
             wonHackathons: Array.isArray(prof?.wonHackathons) ? prof.wonHackathons : [],
           });
         };
-        addMember(viewerProfile, req.fromId, req.fromName);
-        addMember(otherProfile, req.toId, req.toName);
+        addMember(viewerProfile, req.toId, req.toName);
+        addMember(otherProfile, req.fromId, req.fromName);
       }
       save(state);
       return state;
     }
 
-    function createTeam({ name, eventId, maxSize = 4, neededRoles = [], pitch = "", goal = "", creator }) {
+    function createTeam({ id = "", name, eventId, maxSize = 4, neededRoles = [], pitch = "", goal = "", creator }) {
       const state = load();
       const size = Math.max(2, Math.min(8, Number.parseInt(String(maxSize), 10) || 4));
       const team = {
-        id: "team_" + Date.now().toString(36),
+        id: id || "team_" + Date.now().toString(36),
         name: String(name || "Untitled team").trim().slice(0, 60),
         eventId,
         maxSize: size,
@@ -2011,30 +1299,14 @@
       return state;
     }
 
-    function addFriend(target) {
+    function setAlert(eventId, enabled) {
       const state = load();
-      if (!target || !target.id) return state;
-      const existing = state.friends.find((f) => f.id === target.id);
-      if (existing) {
-        existing.status = "friends";
+      if (!eventId) return state;
+      if (enabled) {
+        if (!state.alerts.includes(eventId)) state.alerts.push(eventId);
       } else {
-        state.friends.unshift({
-          id: target.id,
-          name: target.name || target.handle || "Hacker",
-          school: target.school || "",
-          roles: target.roles || [],
-          contact: target.contact || "",
-          status: "friends",
-          addedAt: new Date().toISOString(),
-        });
+        state.alerts = state.alerts.filter((id) => id !== eventId);
       }
-      save(state);
-      return state;
-    }
-
-    function removeFriend(targetId) {
-      const state = load();
-      state.friends = state.friends.filter((f) => f.id !== targetId);
       save(state);
       return state;
     }
@@ -2042,7 +1314,6 @@
     function blockUser(targetId) {
       const state = load();
       if (!state.blocks.includes(targetId)) state.blocks.push(targetId);
-      state.friends = state.friends.filter((f) => f.id !== targetId);
       state.requests = state.requests.filter((r) => r.fromId !== targetId && r.toId !== targetId);
       save(state);
       return state;
@@ -2055,99 +1326,6 @@
       return state;
     }
 
-    function getHostedApp(eventId, ev = null) {
-      const state = load();
-      return state.hostedApps[eventId] || defaultHostedApp(eventId, ev);
-    }
-
-    function saveHostedApp(eventId, config) {
-      const state = load();
-      const questions = Array.isArray(config.customQuestions)
-        ? config.customQuestions
-            .filter((q) => q && typeof q.label === "string" && q.label.trim())
-            .slice(0, 8)
-            .map((q, idx) => ({
-              id: q.id || "q_" + idx + "_" + Date.now().toString(36),
-              label: q.label.trim().slice(0, 140),
-              placeholder: String(q.placeholder || "").trim().slice(0, 120),
-              required: Boolean(q.required),
-            }))
-        : [];
-      state.hostedApps[eventId] = {
-        eventId,
-        enabled: true,
-        teamSizeLimit: Math.max(2, Math.min(8, Number.parseInt(String(config.teamSizeLimit), 10) || 4)),
-        requireResume: Boolean(config.requireResume),
-        welcomeNote: String(config.welcomeNote || "").trim().slice(0, 400),
-        customQuestions: questions,
-      };
-      save(state);
-      return state;
-    }
-
-    function submitHostedApplication(payload) {
-      const state = load();
-      if (!payload || !payload.eventId) return state;
-      const entry = {
-        id: "sub_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6),
-        eventId: payload.eventId,
-        applicantId: payload.applicantId || "guest_local",
-        name: String(payload.name || "").trim().slice(0, 100),
-        email: String(payload.email || "").trim().slice(0, 254),
-        school: String(payload.school || "").trim().slice(0, 120),
-        program: String(payload.program || "").trim().slice(0, 120),
-        yearOfEducation: String(payload.yearOfEducation || "").trim().slice(0, 80),
-        github: String(payload.github || "").trim().slice(0, 300),
-        devpost: String(payload.devpost || "").trim().slice(0, 300),
-        linkedin: String(payload.linkedin || "").trim().slice(0, 300),
-        resume: String(payload.resume || "").trim().slice(0, 300),
-        whyAttend: String(payload.whyAttend || "").trim().slice(0, 1500),
-        proudProject: String(payload.proudProject || "").trim().slice(0, 1500),
-        teamName: String(payload.teamName || "").trim().slice(0, 80),
-        teammates: Array.isArray(payload.teammates) ? payload.teammates.slice(0, 8) : [],
-        winsCount: Number(payload.winsCount) || 0,
-        skills: Array.isArray(payload.skills) ? payload.skills.slice(0, 8) : [],
-        customAnswers:
-          payload.customAnswers && typeof payload.customAnswers === "object"
-            ? payload.customAnswers
-            : {},
-        status: "submitted",
-        submittedAt: new Date().toISOString(),
-      };
-      // Replace any prior submission by the same applicant for the same event
-      state.submissions = state.submissions.filter(
-        (s) => !(s.eventId === entry.eventId && s.applicantId === entry.applicantId),
-      );
-      state.submissions.unshift(entry);
-      if (state.statuses[entry.eventId] !== "accepted") {
-        state.statuses[entry.eventId] = "applied";
-      }
-      save(state);
-      return state;
-    }
-
-    function reviewSubmission(subId, decision) {
-      const state = load();
-      const allowed = new Set(["submitted", "accepted", "waitlisted", "declined"]);
-      if (!allowed.has(decision)) return state;
-      let sub = state.submissions.find((s) => s.id === subId);
-      if (!sub) return state;
-      sub.status = decision;
-      if (decision === "accepted") {
-        state.statuses[sub.eventId] = "accepted";
-        state.verifiedAccepted[sub.eventId] = true;
-        for (const t of state.teams) {
-          if (t.eventId === sub.eventId) {
-            for (const m of t.members || []) {
-              if (m.id === sub.applicantId) m.status = "accepted";
-            }
-          }
-        }
-      }
-      save(state);
-      return state;
-    }
-
     return {
       load,
       save,
@@ -2156,14 +1334,9 @@
       respondTeamRequest,
       createTeam,
       leaveTeam,
-      addFriend,
-      removeFriend,
+      setAlert,
       blockUser,
       unblockUser,
-      getHostedApp,
-      saveHostedApp,
-      submitHostedApplication,
-      reviewSubmission,
     };
   }
 
@@ -2179,14 +1352,11 @@
     scoreCandidate,
     rankCandidates,
     canViewContact,
+    daysUntilEvent,
+    needsCheckInReminder,
     teamReputation,
     analyzeTeamGaps,
     matchCandidatesForTeam,
-    planSquadWeekends,
-    defaultHostedApp,
-    sampleSubmissionsForEvent,
-    sampleHackers,
-    sampleOpenTeams,
     createStore,
   };
 });

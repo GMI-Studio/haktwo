@@ -67,7 +67,150 @@ COUNTRY_NAMES = {
     "norway": "NO",
     "denmark": "DK",
     "finland": "FI",
+    "vietnam": "VN",
+    "rwanda": "RW",
+    "philippines": "PH",
+    "malaysia": "MY",
+    "indonesia": "ID",
+    "thailand": "TH",
+    "turkey": "TR",
+    "south africa": "ZA",
+    "egypt": "EG",
+    "new zealand": "NZ",
+    "colombia": "CO",
+    "argentina": "AR",
+    "chile": "CL",
+    "peru": "PE",
+    "romania": "RO",
+    "czechia": "CZ",
+    "czech republic": "CZ",
+    "ukraine": "UA",
+    "greece": "GR",
 }
+
+# Known cities & university/campus venues that Devpost frequently prints as
+# displayed_location without "City, State, Country".
+KNOWN_CITIES: dict[str, tuple[str, str, str]] = {
+    "singapore": ("Singapore", "SG", "SG"),
+    "hong kong": ("Hong Kong", "HK", "HK"),
+    "dubai": ("Dubai", "AE", "AE"),
+    "london": ("London", "GB", "GB"),
+    "toronto": ("Toronto", "ON", "CA"),
+    "vancouver": ("Vancouver", "BC", "CA"),
+    "waterloo": ("Waterloo", "ON", "CA"),
+    "montreal": ("Montréal", "QC", "CA"),
+    "montréal": ("Montréal", "QC", "CA"),
+    "ottawa": ("Ottawa", "ON", "CA"),
+    "calgary": ("Calgary", "AB", "CA"),
+    "winnipeg": ("Winnipeg", "MB", "CA"),
+    "mississauga": ("Mississauga", "ON", "CA"),
+    "oakville": ("Oakville", "ON", "CA"),
+    "hamilton": ("Hamilton", "ON", "CA"),
+    "bengaluru": ("Bengaluru", "IN", "IN"),
+    "bangalore": ("Bengaluru", "IN", "IN"),
+    "chennai": ("Chennai", "IN", "IN"),
+    "gurugram": ("Gurugram", "IN", "IN"),
+    "gurgaon": ("Gurugram", "IN", "IN"),
+    "delhi": ("New Delhi", "IN", "IN"),
+    "new delhi": ("New Delhi", "IN", "IN"),
+    "mumbai": ("Mumbai", "IN", "IN"),
+    "hyderabad": ("Hyderabad", "IN", "IN"),
+    "pune": ("Pune", "IN", "IN"),
+    "jaipur": ("Jaipur", "IN", "IN"),
+    "kolkata": ("Kolkata", "IN", "IN"),
+    "hanoi": ("Hanoi", "VN", "VN"),
+    "ho chi minh": ("Ho Chi Minh City", "VN", "VN"),
+    "kigali": ("Kigali", "RW", "RW"),
+    "philadelphia": ("Philadelphia", "PA", "US"),
+    "san francisco": ("San Francisco", "CA", "US"),
+    "new york": ("New York", "NY", "US"),
+    "boston": ("Boston", "MA", "US"),
+    "seattle": ("Seattle", "WA", "US"),
+    "chicago": ("Chicago", "IL", "US"),
+    "austin": ("Austin", "TX", "US"),
+    "atlanta": ("Atlanta", "GA", "US"),
+    "washington": ("Washington", "DC", "US"),
+    "las vegas": ("Las Vegas", "NV", "US"),
+    "san diego": ("San Diego", "CA", "US"),
+    "san jose": ("San Jose", "CA", "US"),
+    "mountain view": ("Mountain View", "CA", "US"),
+    "santa cruz": ("Santa Cruz", "CA", "US"),
+    "santa clara": ("Santa Clara", "CA", "US"),
+    "berkeley": ("Berkeley", "CA", "US"),
+    "stanford": ("Stanford", "CA", "US"),
+    "cambridge": ("Cambridge", "MA", "US"),
+    "tokyo": ("Tokyo", "JP", "JP"),
+    "seoul": ("Seoul", "KR", "KR"),
+    "berlin": ("Berlin", "DE", "DE"),
+    "munich": ("Munich", "DE", "DE"),
+    "paris": ("Paris", "FR", "FR"),
+    "amsterdam": ("Amsterdam", "NL", "NL"),
+    "zurich": ("Zurich", "CH", "CH"),
+    "sydney": ("Sydney", "AU", "AU"),
+    "melbourne": ("Melbourne", "AU", "AU"),
+}
+
+# Campus / venue patterns -> (city, state/region, country)
+KNOWN_VENUES: tuple[tuple[str, tuple[str, str, str]], ...] = (
+    ("uc santa cruz", ("Santa Cruz", "CA", "US")),
+    ("stevenson event center", ("Santa Cruz", "CA", "US")),
+    ("ubc", ("Vancouver", "BC", "CA")),
+    ("university of british columbia", ("Vancouver", "BC", "CA")),
+    ("university of delaware", ("Newark", "DE", "US")),
+    ("kent state", ("Kent", "OH", "US")),
+    ("michigan state", ("East Lansing", "MI", "US")),
+    ("msu - stem", ("East Lansing", "MI", "US")),
+    ("spartahack", ("East Lansing", "MI", "US")),
+    ("healey family student center", ("Washington", "DC", "US")),
+    ("georgetown", ("Washington", "DC", "US")),
+    ("hoya hacks", ("Washington", "DC", "US")),
+    ("howard university", ("Washington", "DC", "US")),
+    ("drexel university", ("Philadelphia", "PA", "US")),
+    ("pennovation", ("Philadelphia", "PA", "US")),
+    ("columbia university", ("New York", "NY", "US")),
+    ("boston university", ("Boston", "MA", "US")),
+    ("university of manitoba", ("Winnipeg", "MB", "CA")),
+    ("university of nevada las vegas", ("Las Vegas", "NV", "US")),
+    ("unlv", ("Las Vegas", "NV", "US")),
+    ("college of new jersey", ("Ewing", "NJ", "US")),
+    ("wpi", ("Worcester", "MA", "US")),
+    ("worcester polytechnic", ("Worcester", "MA", "US")),
+    ("sheridan college hazel mccallion", ("Mississauga", "ON", "CA")),
+    ("rpi dcc", ("Troy", "NY", "US")),
+    ("rensselaer", ("Troy", "NY", "US")),
+    ("babbio building", ("Hoboken", "NJ", "US")),
+    ("stevens institute", ("Hoboken", "NJ", "US")),
+    ("sears think[box]", ("Cleveland", "OH", "US")),
+    ("case western", ("Cleveland", "OH", "US")),
+    ("hackcwru", ("Cleveland", "OH", "US")),
+    ("jacobs hall", ("San Diego", "CA", "US")),
+    ("uc san diego", ("San Diego", "CA", "US")),
+    ("northern virginia community college", ("Annandale", "VA", "US")),
+    ("rice hall", ("Charlottesville", "VA", "US")),
+    ("university of virginia", ("Charlottesville", "VA", "US")),
+    ("@ uva", ("Charlottesville", "VA", "US")),
+    ("ischool hub", ("Champaign", "IL", "US")),
+    ("build for illinois", ("Champaign", "IL", "US")),
+    ("university of waterloo", ("Waterloo", "ON", "CA")),
+    ("wilfrid laurier", ("Waterloo", "ON", "CA")),
+    ("university of toronto", ("Toronto", "ON", "CA")),
+    ("mcmaster university", ("Hamilton", "ON", "CA")),
+    ("western university", ("London", "ON", "CA")),
+    ("mcgill university", ("Montréal", "QC", "CA")),
+    ("vit chennai", ("Chennai", "IN", "IN")),
+    ("ojone building", ("Bengaluru", "IN", "IN")),
+    ("highline beta", ("Toronto", "ON", "CA")),
+    ("true north international school", ("Hanoi", "VN", "VN")),
+    ("interlake high school", ("Bellevue", "WA", "US")),
+    ("tully community branch library", ("San Jose", "CA", "US")),
+    ("south plainfield", ("South Plainfield", "NJ", "US")),
+    ("watt family innovation center", ("Clemson", "SC", "US")),
+)
+
+_BUILDING_WORD_RE = re.compile(
+    r"\b(building|hall|center|centre|library|theatre|theater|hub|floor|room|campus|school|college|university|institute|academy|ctr|lab|auditorium|plaza|tower|tbd|tba)\b",
+    re.IGNORECASE,
+)
 
 
 def _resolve_country(name: str) -> str:
@@ -172,23 +315,52 @@ def parse_period_dates(text: str) -> tuple[date, date] | None:
     return None
 
 
-def _parse_location(location_text: str) -> tuple[str, str, str, str, str]:
-    """Return (mode, city, region, country, zone) for a Devpost displayed_location."""
+def _parse_location(
+    location_text: str, *, title: str = "", org: str = ""
+) -> tuple[str, str, str, str, str, str] | None:
+    """Return (mode, city, region, country, zone, venue) for a Devpost listing.
+
+    Returns ``None`` if an in-person location is only an unrecognizable building
+    or TBD string with no resolvable city and country (preventing buildings from
+    polluting the city list without a country).
+    """
     loc = _clean_text(location_text)
     low = loc.lower()
     if not loc or low == "online" or "online" in low:
-        return "Online", "Online", "Global", "", "UTC"
+        return "Online", "Online", "Global", "", "UTC", ""
 
-    parts = [p.strip() for p in loc.split(",") if p.strip()]
-    city = parts[0] if parts else loc
+    if low in ("tbd", "tba", "to be announced", "to be determined"):
+        return None
+
+    # 1. Check explicit university/venue/building patterns across location, org, title
+    combined = f"{loc} {org} {title}".lower()
+    for needle, (v_city, v_state, v_country) in KNOWN_VENUES:
+        if needle in combined:
+            zone = (
+                resolve_zone("In person", v_country, v_state, None)
+                if v_country in COUNTRY_ZONES or v_country in ("US", "CA")
+                else "UTC"
+            )
+            region = _abbreviate_region(v_country, v_state) or v_country
+            venue = loc if loc.lower() != v_city.lower() else org
+            return "In person", v_city, region[:40], v_country, zone, venue[:100]
+
+    # 2. Structured "City, State[, Country]" or "City - State/Region"
+    cleaned_loc = re.sub(r"\([^)]*\)", "", loc).strip(" .,;-–")
+    parts = [p.strip(" .") for p in re.split(r",|\s*[-–]\s*", cleaned_loc) if p.strip(" .")]
+    city = parts[0] if parts else cleaned_loc
     state = ""
     country = ""
+    venue = ""
 
     if len(parts) >= 3:
         state = parts[-2]
         country = _resolve_country(parts[-1])
+        if _BUILDING_WORD_RE.search(parts[0]):
+            venue = loc
+            city = parts[1]
     elif len(parts) == 2:
-        second = parts[1]
+        first, second = parts[0], parts[1]
         second_low = second.lower()
         if second_low in US_STATE_CODES or second.upper() in US_STATE_CODES.values():
             state = second
@@ -199,7 +371,46 @@ def _parse_location(location_text: str) -> tuple[str, str, str, str, str]:
         else:
             country = _resolve_country(second)
             if not country:
-                state = second
+                # Handle "Building, City" (e.g., "OJone Building, Bengaluru") or "City, Indian State"
+                if second_low in KNOWN_CITIES:
+                    city, state, country = KNOWN_CITIES[second_low]
+                    venue = first
+                elif first.lower() in KNOWN_CITIES:
+                    city, state, country = KNOWN_CITIES[first.lower()]
+                elif second_low in ("tamilnadu", "tamil nadu", "karnataka", "maharashtra", "delhi", "delhi ncr", "telangana", "rajasthan", "kerala", "gujarat", "haryana", "uttar pradesh", "west bengal"):
+                    country = "IN"
+                    state = "IN"
+                else:
+                    state = second
+
+    # 3. Single token or "City Country" (e.g., "Singapore", "Kigali Rwanda")
+    if not country:
+        if cleaned_loc.lower() in KNOWN_CITIES:
+            city, state, country = KNOWN_CITIES[cleaned_loc.lower()]
+        else:
+            tokens = cleaned_loc.split()
+            if len(tokens) >= 2:
+                tail_country = _resolve_country(tokens[-1])
+                if not tail_country and len(tokens) >= 3:
+                    tail_country = _resolve_country(" ".join(tokens[-2:]))
+                    if tail_country:
+                        city = " ".join(tokens[:-2])
+                        country = tail_country
+                elif tail_country:
+                    city = " ".join(tokens[:-1])
+                    country = tail_country
+            if not country:
+                # Check if any known city appears as a whole word in location or title
+                for cname, (k_city, k_state, k_country) in KNOWN_CITIES.items():
+                    if re.search(r"\b" + re.escape(cname) + r"\b", combined):
+                        city, state, country = k_city, k_state, k_country
+                        if loc.lower() != k_city.lower():
+                            venue = loc
+                        break
+
+    # Refuse doubtful venue-only in-person listings with no resolvable country or building-as-city
+    if not country or not city or _BUILDING_WORD_RE.search(city):
+        return None
 
     if country not in COUNTRY_ZONES and country not in ("US", "CA"):
         zone = "UTC"
@@ -207,7 +418,7 @@ def _parse_location(location_text: str) -> tuple[str, str, str, str, str]:
         zone = resolve_zone("In person", country, state, None)
 
     region = _abbreviate_region(country, state) or country or state or "Global"
-    return "In person", city[:80], region[:40], country, zone
+    return "In person", city[:80], region[:40], country, zone, (venue or org)[:100]
 
 
 def _clean_url(value: Any) -> str:
@@ -277,9 +488,13 @@ def parse(payload: bytes | str | dict[str, Any] | list[dict[str, Any]], *, now: 
         if not (1971 <= start_date.year <= 2099 and 1971 <= end_date.year <= 2099):
             continue
 
+        org = _clean_text(item.get("organization_name"))
         loc_obj = item.get("displayed_location")
         loc_text = loc_obj.get("location", "") if isinstance(loc_obj, dict) else ""
-        mode, city, region, country, zone = _parse_location(loc_text)
+        parsed_loc = _parse_location(loc_text, title=title, org=org)
+        if parsed_loc is None:
+            continue
+        mode, city, region, country, zone, venue = parsed_loc
 
         themes = item.get("themes")
         topic = "General"
@@ -289,7 +504,6 @@ def parse(payload: bytes | str | dict[str, Any] | list[dict[str, Any]], *, now: 
                     topic = _clean_text(t["name"])[:48]
                     break
 
-        org = _clean_text(item.get("organization_name"))
         eligibility = (
             "Invite only"
             if item.get("invite_only")
@@ -314,7 +528,7 @@ def parse(payload: bytes | str | dict[str, Any] | list[dict[str, Any]], *, now: 
                 "region": region,
                 "mode": mode,
                 "topic": topic,
-                "venue": "" if mode == "Online" else org[:100],
+                "venue": "" if mode == "Online" else venue,
                 "url": url,
                 "checked": checked_day,
                 "eligibility": eligibility[:200],

@@ -18,7 +18,6 @@
           Saved <span id="savedCount">0</span>
         </button>
         <button id="teamsTab" aria-pressed="false">Teams</button>
-        <button id="applyTab" aria-pressed="false">Apply</button>
         <button id="projects" hidden aria-pressed="false">Past projects</button>
         <button id="archive" aria-pressed="false">Sources</button>
         <button id="profileTab" aria-pressed="false">Profile</button><i></i>
@@ -264,12 +263,21 @@
         </div>
       </div>
 
+      <p id="teamsErrorBanner" class="teams-error-banner" role="alert" hidden></p>
+      <div id="teamsCheckInBanner" class="checkin-banner" hidden></div>
+
       <div id="teamsStatusBar" class="teams-status-bar" hidden>
         <div class="teams-status-left">
           <strong id="teamsStatusHeading">Your status for this event</strong>
           <small id="teamsStatusHint">Set Applied or Accepted to form or join a team.</small>
         </div>
-        <div id="teamsStatusButtons" class="pill-group" role="group" aria-label="Event attendance status"></div>
+        <div class="teams-status-right">
+          <div id="teamsStatusButtons" class="pill-group" role="group" aria-label="Event attendance status"></div>
+          <div class="teams-status-actions">
+            <button type="button" id="teamsAlertBtn" class="filter">Alert me when someone joins</button>
+            <button type="button" id="teamsShareBtn" class="quiet">Share link</button>
+          </div>
+        </div>
       </div>
 
       <div id="teamsAccuracyNudge" class="accuracy-nudge" hidden></div>
@@ -281,11 +289,8 @@
         <button type="button" id="teamsSubOpen" role="tab" aria-selected="false">
           Teams &amp; open spots
         </button>
-        <button type="button" id="teamsSubPlanner" role="tab" aria-selected="false">
-          Squad planner
-        </button>
-        <button type="button" id="teamsSubFriends" role="tab" aria-selected="false">
-          Friends &amp; requests <span id="friendsBadge" class="mono-badge" hidden></span>
+        <button type="button" id="teamsSubRequests" role="tab" aria-selected="false">
+          Requests &amp; safety <span id="requestsBadge" class="mono-badge" hidden></span>
         </button>
       </div>
 
@@ -346,7 +351,7 @@
           <button type="button" id="toggleCreateTeamBtn" class="cta">+ Create team</button>
         </div>
         <form id="createTeamForm" class="profile-card create-team-form" hidden>
-          <div class="ask" style="width:100%">
+          <div class="ask w-full">
             <label>
               Team name
               <input id="newTeamName" maxlength="60" placeholder="Waterloo Builders" required />
@@ -366,7 +371,7 @@
               <input id="newTeamPitch" maxlength="200" placeholder="Real-time AI study tool for STEM labs" />
             </label>
           </div>
-          <fieldset class="auth-group" style="width:100%">
+          <fieldset class="auth-group w-full">
             <legend>Roles still needed</legend>
             <div id="newTeamRoles" class="pill-group"></div>
           </fieldset>
@@ -375,274 +380,40 @@
             <button type="button" id="cancelCreateTeamBtn" class="filter">Cancel</button>
           </div>
         </form>
-        <div class="sectionHead" style="margin-top:20px">
+        <div class="sectionHead mt-md">
           <h2>Your teams</h2>
           <small>Turns Confirmed once everyone is accepted</small>
         </div>
         <div id="myTeamsList" class="teams-grid"></div>
-        <div class="sectionHead" style="margin-top:28px">
+        <div class="sectionHead mt-lg">
           <h2>Open teams with spots</h2>
           <small>Ask to join until full</small>
         </div>
         <div id="openTeamsList" class="teams-grid"></div>
       </section>
 
-      <section id="teamsPlannerSection" hidden>
-        <div class="planner-controls profile-card">
-          <div class="planner-controls-row">
-            <label class="teams-select-label">
-              Squad
-              <select id="plannerSquadSelect"></select>
-            </label>
-            <label class="teams-select-label">
-              Format
-              <select id="plannerModeSelect">
-                <option value="">Any format</option>
-                <option value="In person">In person</option>
-                <option value="Hybrid">Hybrid</option>
-                <option value="Online">Online</option>
-              </select>
-            </label>
-            <label class="teams-select-label">
-              Time between hackathons
-              <select id="plannerBufferSelect">
-                <option value="0">No buffer</option>
-                <option value="24">24 hours</option>
-                <option value="48" selected>48 hours</option>
-                <option value="120">5 days</option>
-                <option value="168">7 days</option>
-              </select>
-            </label>
-            <a id="plannerExportIcs" class="cta" download hidden>Export squad .ics ↓</a>
-          </div>
-          <div id="plannerMembersBar" class="planner-members"></div>
-        </div>
-        <div class="sectionHead">
-          <h2 id="plannerScheduleTitle">Conflict-free squad schedule</h2>
-          <small id="plannerScheduleSub">Hackathons where everyone in your squad is free</small>
-        </div>
-        <div id="plannerScheduleList" class="teams-grid"></div>
-        <div id="plannerClashesWrap" hidden style="margin-top:26px">
-          <div class="sectionHead">
-            <h2>Other full-squad matches (clashing dates)</h2>
-            <small>Overlaps or within your buffer window</small>
-          </div>
-          <div id="plannerClashesList" class="friends-list"></div>
-        </div>
-        <div id="plannerPartialWrap" hidden style="margin-top:26px">
-          <div class="sectionHead">
-            <h2>Partial squad matches</h2>
-            <small>Some members have date conflicts</small>
-          </div>
-          <div id="plannerPartialList" class="friends-list"></div>
-        </div>
-      </section>
-
-      <section id="teamsFriendsSection" hidden>
-        <div class="friends-grid">
-          <div>
-            <div class="sectionHead">
-              <h2>Your friends</h2>
-              <small>Quick-invite friends to any hackathon</small>
-            </div>
-            <form id="addFriendForm" class="add-friend-bar">
-              <input
-                id="addFriendInput"
-                maxlength="120"
-                placeholder="Add friend by name, Discord, or email…"
-                required
-              />
-              <button type="submit" class="cta">Add friend</button>
-            </form>
-            <div id="friendsList" class="friends-list"></div>
-          </div>
+      <section id="teamsRequestsSection" hidden>
+        <div class="requests-stack">
           <div>
             <div class="sectionHead">
               <h2>Team requests</h2>
-              <small>Contacts unlock once both accept</small>
+              <small>Contacts unlock only while you share an active team</small>
             </div>
             <div id="requestsList" class="friends-list"></div>
-            <div id="blockedWrap" hidden style="margin-top:24px">
-              <div class="sectionHead">
-                <h2>Blocked</h2>
-                <small>Excluded from all matches</small>
-              </div>
-              <div id="blockedList" class="friends-list"></div>
-            </div>
           </div>
-        </div>
-      </section>
-    </div>
-
-    <div id="applyPage" hidden>
-      <div class="heading teams-heading">
-        <div>
-          <h1>Apply</h1>
-          <p class="auth-sub">
-            Hosted hackathon applications with 1-click Haktwo quickfill — plus an organizer portal to customize questions and confirm accepted hackers.
-          </p>
-        </div>
-        <div class="apply-hub-tools">
-          <label class="teams-select-label">
-            Hackathon
-            <select id="applyEventSelect" aria-label="Choose hackathon to apply or host"></select>
-          </label>
-          <button type="button" id="applyCopyLinkBtn" class="filter">Copy link</button>
-        </div>
-      </div>
-
-      <div class="auth-tabs apply-mode-tabs" role="tablist" aria-label="Application view mode">
-        <button type="button" id="applyModeHacker" role="tab" aria-selected="true">
-          Hacker · 1-Click Quickfill
-        </button>
-        <button type="button" id="applyModeOrganizer" role="tab" aria-selected="false">
-          Organizer Portal
-        </button>
-      </div>
-
-      <section id="applyHackerView">
-        <div id="applyEventBanner" class="profile-card apply-banner"></div>
-        <div id="applyReceiptBanner" class="accuracy-card" hidden></div>
-
-        <form id="hostedApplyForm" class="profile-form">
-          <section class="profile-section">
+          <div id="alertsSummaryWrap" class="mt-lg" hidden>
             <div class="sectionHead">
-              <h2>Your details</h2>
-              <button type="button" id="quickfillNowBtn" class="cta">
-                ⚡ 1-Click Quickfill from Profile
-              </button>
+              <h2>Event alerts</h2>
+              <small>We'll notify you when someone joins these hackathons</small>
             </div>
-            <div class="ask">
-              <label>
-                Full name
-                <input id="haName" maxlength="100" required />
-              </label>
-              <label>
-                Email
-                <input id="haEmail" type="email" maxlength="254" required />
-              </label>
-              <label>
-                University / School
-                <input id="haSchool" maxlength="120" required />
-              </label>
-              <label>
-                Program
-                <input id="haProgram" maxlength="120" />
-              </label>
-              <label>
-                Year of education
-                <input id="haYear" maxlength="80" />
-              </label>
-              <label>
-                GitHub
-                <input id="haGithub" maxlength="300" inputmode="url" />
-              </label>
-              <label>
-                Devpost
-                <input id="haDevpost" maxlength="300" inputmode="url" />
-              </label>
-              <label>
-                LinkedIn
-                <input id="haLinkedin" maxlength="300" inputmode="url" />
-              </label>
-              <label class="wide">
-                Résumé link
-                <input id="haResume" maxlength="300" inputmode="url" />
-              </label>
-              <label class="wide">
-                Why do you want to attend?
-                <textarea id="haWhy" maxlength="1500" rows="3"></textarea>
-              </label>
-              <label class="wide">
-                A project you're proud of
-                <textarea id="haProject" maxlength="1500" rows="3"></textarea>
-              </label>
-            </div>
-          </section>
-
-          <section class="profile-section">
-            <div class="sectionHead">
-              <h2>Team attachment</h2>
-              <small id="haTeamLimitNote">Up to 4 members</small>
-            </div>
-            <div class="ask">
-              <label>
-                Team name (auto-filled from Haktwo Teams)
-                <input id="haTeamName" maxlength="80" placeholder="Optional — or enter solo" />
-              </label>
-              <label>
-                Teammates (comma separated)
-                <input id="haTeammates" maxlength="240" placeholder="Priya Nair, Marcus Tan" />
-              </label>
-            </div>
-          </section>
-
-          <section class="profile-section" id="haCustomSection">
-            <div class="sectionHead">
-              <h2>Organizer questions</h2>
-              <small>Specific to this hackathon</small>
-            </div>
-            <div id="haCustomFields" class="ask"></div>
-          </section>
-
-          <div class="profile-save-bar">
-            <button type="submit" class="cta">Submit application</button>
-            <span id="haSubmitNote" class="auth-status" role="status"></span>
+            <div id="alertsList" class="friends-list"></div>
           </div>
-        </form>
-      </section>
-
-      <section id="applyOrganizerView" hidden>
-        <div class="friends-grid">
-          <div>
+          <div id="blockedWrap" class="mt-lg" hidden>
             <div class="sectionHead">
-              <h2>Configure hosted form</h2>
-              <small>Saved for this hackathon</small>
+              <h2>Blocked</h2>
+              <small>Excluded from all matches and teams</small>
             </div>
-            <form id="orgConfigForm" class="profile-form" style="margin-top:14px;gap:16px">
-              <div class="ask" style="padding-top:0">
-                <label class="wide">
-                  Welcome note shown to applicants
-                  <textarea id="orgWelcome" maxlength="400" rows="3"></textarea>
-                </label>
-                <label>
-                  Max team size
-                  <select id="orgTeamLimit">
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                    <option value="5">5</option>
-                    <option value="6">6</option>
-                  </select>
-                </label>
-                <label class="tick" style="align-self:end">
-                  <input type="checkbox" id="orgRequireResume" />
-                  Require résumé link
-                </label>
-              </div>
-              <div>
-                <div class="sectionHead">
-                  <h3>Custom questions</h3>
-                </div>
-                <div id="orgQuestionsList" class="friends-list"></div>
-                <div class="add-friend-bar">
-                  <input id="orgNewQuestionInput" maxlength="140" placeholder="Add a custom question (e.g. T-shirt size?)…" />
-                  <button type="button" id="orgAddQuestionBtn" class="filter">+ Add</button>
-                </div>
-              </div>
-              <div class="profile-card-actions">
-                <button type="submit" class="cta">Save hosted form</button>
-                <span id="orgSaveNote" class="auth-status" role="status"></span>
-              </div>
-            </form>
-          </div>
-
-          <div>
-            <div class="sectionHead">
-              <h2 id="orgApplicantsHeading">Applicants</h2>
-              <small>Confirming updates their Haktwo team to Confirmed</small>
-            </div>
-            <div id="orgApplicantsList" class="friends-list"></div>
+            <div id="blockedList" class="friends-list"></div>
           </div>
         </div>
       </section>
@@ -664,6 +435,7 @@
         </div>
       </div>
 
+      <p id="profileErrorBanner" class="teams-error-banner" role="alert" hidden></p>
       <section id="profileAccountBanner" class="profile-card"></section>
       <section id="profileAccuracyCard" class="accuracy-card"></section>
 
@@ -707,8 +479,9 @@
                 <option value="school">High school</option>
                 <option value="university">University</option>
                 <option value="other">Neither</option>
-              </select></label
-            >
+              </select>
+              <small id="prefStageLockNote" class="stage-lock-note" hidden></small
+            ></label>
             <label
               >Your level
               <select id="prefLevel">
@@ -823,9 +596,9 @@
             </button>
           </div>
           <p id="githubSyncStatus" class="auth-hint" role="status" hidden></p>
-          <div id="githubLangBarWrap" hidden style="margin-top:14px">
+          <div id="githubLangBarWrap" class="mt-sm" hidden>
             <div id="githubLangBar" class="gh-lang-bar"></div>
-            <div id="githubLangLegend" class="tags" style="margin-top:8px"></div>
+            <div id="githubLangLegend" class="tags mt-xs"></div>
           </div>
           <div id="githubReposList" class="projects-grid"></div>
         </section>
@@ -851,13 +624,10 @@
             <button type="button" id="devpostSyncBtn" class="filter">
               Sync from Devpost
             </button>
-            <button type="button" id="devpostDemoBtn" class="quiet">
-              Load sample showcase
-            </button>
           </div>
           <p id="devpostSyncStatus" class="auth-hint" role="status" hidden></p>
 
-          <div class="ask" style="padding-top:10px">
+          <div class="ask pt-sm">
             <label class="wide">
               Achievements &amp; awards (comma separated)
               <input
@@ -867,7 +637,7 @@
               />
             </label>
           </div>
-          <div id="tpDerivedBadges" class="tags" style="margin-top:8px"></div>
+          <div id="tpDerivedBadges" class="tags mt-xs"></div>
 
           <div class="devpost-projects-head">
             <h3>Projects on your public profile</h3>
@@ -876,7 +646,7 @@
             </button>
           </div>
           <div id="addProjectForm" class="profile-card create-team-form" hidden>
-            <div class="ask" style="width:100%">
+            <div class="ask w-full">
               <label>
                 Project title
                 <input id="newProjTitle" maxlength="100" placeholder="PulseLedger" />
@@ -916,7 +686,7 @@
             <button type="button" id="kitClear" class="link">Clear</button>
           </div>
           <p class="auth-sub">
-            Standard details hackathons always ask for — ready for one-tap quickfill today and auto-fill when organizers run applications on Haktwo. Your résumé and essays never leave this browser.
+            Standard details hackathons always ask for — copy them one at a time into external application forms. Your résumé and essays never leave this browser.
           </p>
           <div class="ask">
             <label
@@ -1036,6 +806,37 @@
   <dialog id="publicProfileDialog" aria-labelledby="pubProfileName">
     <form class="close" method="dialog"><button>Close ×</button></form>
     <div id="publicProfileBody" class="pub-profile-body"></div>
+  </dialog>
+  <dialog id="reportDialog" aria-labelledby="reportTitle">
+    <form class="close" method="dialog"><button>Close ×</button></form>
+    <div class="auth-body">
+      <h2 id="reportTitle">Report account</h2>
+      <p id="reportTargetNote" class="auth-sub"></p>
+      <form id="reportForm" class="auth-fields">
+        <label>
+          <span>Reason</span>
+          <select id="reportReason" required>
+            <option value="Wrong school stage / age">Wrong school stage / age</option>
+            <option value="Spam or fake account">Spam or fake account</option>
+            <option value="Harassment or inappropriate behavior">Harassment or inappropriate behavior</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label>
+          <span>Details (optional)</span>
+          <textarea id="reportDetails" maxlength="600" rows="3" placeholder="Anything that helps us review this report…"></textarea>
+        </label>
+        <label class="tick">
+          <input type="checkbox" id="reportAlsoBlock" checked />
+          Also block this person so they can’t see or contact me
+        </label>
+        <p id="reportError" class="auth-error" role="alert" hidden></p>
+        <div class="auth-actions">
+          <button type="submit" class="cta">Submit report</button>
+          <button type="button" id="reportCancelBtn" class="filter">Cancel</button>
+        </div>
+      </form>
+    </div>
   </dialog>
   <dialog id="authDialog" aria-labelledby="authTitle">
     <form class="close" method="dialog"><button>Close ×</button></form>
